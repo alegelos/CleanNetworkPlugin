@@ -1,0 +1,7 @@
+@testable import {{APP_MODULE}}
+
+struct UserProviderStub: UserProviderProtocol {
+    let users: [User]
+
+    func getUsers() async throws -> [User] { users }
+}

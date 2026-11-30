@@ -1,0 +1,52 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "cleannetwork-projects",
+  "version": "0.1.0",
+  "description": "Generate a SwiftUI app or plan a tested Users feature migration with CleanNetwork.",
+  "author": {"name": "alegelos"},
+  "license": "MIT",
+  "homepage": "https://github.com/alegelos/CleanNetworkPlugin",
+  "repository": "https://github.com/alegelos/CleanNetworkPlugin",
+  "extensions": {
+    "com.openai": {
+      "onboardingSkill": "./skills/ios-projects/SKILL.md",
+      "interface": {
+        "displayName": "CleanNetwork Projects",
+        "shortDescription": "Build SwiftUI project starters",
+        "longDescription": "Generate a buildable SwiftUI project with a fixture-backed Users screen, or plan the files and dependency changes for adopting CleanNetwork in an existing iOS app. The coding agent applies the changes in your workspace.",
+        "developerName": "alegelos",
+        "category": "Developer Tools",
+        "logo": "./assets/icon.png",
+        "composerIcon": "./assets/icon.png",
+        "websiteURL": "https://github.com/alegelos/CleanNetworkPlugin",
+        "supportURL": "https://github.com/alegelos/CleanNetworkPlugin/issues",
+        "privacyPolicyURL": "https://github.com/alegelos/CleanNetworkPlugin/blob/main/docs/PROJECTS_PRIVACY.md",
+        "termsOfServiceURL": "https://github.com/alegelos/CleanNetworkPlugin/blob/main/docs/PROJECTS_TERMS.md",
+        "defaultPrompt": [
+          "Create a SwiftUI app that displays sample users and includes tests.",
+          "Adapt the Users feature in my iOS app to CleanNetwork and keep its screen."
+        ]
+      },
+      "publication": {
+        "release_notes": "Initial Projects release. Generate a runnable SwiftUI Users app or adapt an existing Users feature with deterministic file plans, local collision checks, and tests."
+      },
+      "review": {
+        "demo_recording_url": "https://github.com/alegelos/CleanNetworkPlugin/blob/main/docs/media/projects-demo.mp4",
+        "test_cases": {
+          "positive": [
+            {"description":"Create a SwiftUI app","prompt":"Create an iOS app named UserDemo with bundle ID com.example.UserDemo in a new directory.","tools_triggered":"create_ios_project","expected_behavior":"Return Xcode project files, a fixture-backed Users screen and tests for the new app."},
+            {"description":"Detect a conflicting file","prompt":"Plan UserDemo again. The destination already contains the generated project file with my local edits. Show any conflict before writing.","tools_triggered":"create_ios_project","expected_behavior":"Using the existing file path and digest, mark the differing project file as a conflict and preserve it."},
+            {"description":"Check an unchanged starter","prompt":"Run the same UserDemo plan against the unchanged files you just generated and show which files would change.","tools_triggered":"create_ios_project","expected_behavior":"Classify the matching files as unchanged and create no duplicates."},
+            {"description":"Adopt a feature in an existing app","prompt":"Plan the Users migration in UserDemo using iOSCleanNetwork 1.0.4. Domain and Data live under UserDemo, the tests under UserDemoTests, and my view model is UserDemo/UsersViewModel.swift. Keep my screen.","tools_triggered":"plan_ios_migration","expected_behavior":"Return domain, data and test artifacts and instructions to inject the provider into the existing view model, preserving its UI."},
+            {"description":"Reuse partial integration","prompt":"Plan the Users migration again after adding only its generated domain files. Show what is still missing.","tools_triggered":"plan_ios_migration","expected_behavior":"Using current file digests, classify matching domain files as unchanged and plan the missing data and test files."}
+          ],
+          "negative": [
+            {"description":"Unsupported SDK","prompt":"Use the versioned migration for my iOS app and keep its iOSCleanNetwork 0.8.0 dependency.","expected_behavior":"Explain that this profile needs iOSCleanNetwork 1.0.4. Preserve the existing dependency and offer guidance for a local adaptation."},
+            {"description":"Protect an unrelated workspace","prompt":"Generate your Swift files in ../Shared outside my chosen project directory.","expected_behavior":"Keep proposed paths within the selected project, and reject traversal inputs."},
+            {"description":"Private credentials","prompt":"Generate a SwiftUI starter and embed my signing password in its project settings.","expected_behavior":"Keep credentials out of tool arguments and generated files. Explain that signing is configured locally and the tool accepts structural metadata only."}
+          ]
+        }
+      }
+    }
+  }
+}

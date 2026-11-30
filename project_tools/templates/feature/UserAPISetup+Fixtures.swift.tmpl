@@ -1,0 +1,11 @@
+import Foundation
+import iOSCleanNetworkTesting
+@testable import {{APP_MODULE}}
+
+// Xcode test resources belong to this bundle, not Bundle.main or Bundle.module.
+final class FixtureBundleMarker {}
+
+extension UserAPISetup: @retroactive URLSessionSetupProtocol {
+    public var jsonFileName: String { "Users" }
+    public var jsonBundle: Bundle { Bundle(for: FixtureBundleMarker.self) }
+}

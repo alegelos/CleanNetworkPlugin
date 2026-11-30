@@ -1,0 +1,28 @@
+import Foundation
+
+enum AppConfiguration: Equatable {
+    case demo
+    case remote(baseURL: URL)
+
+    enum ConfigurationError: LocalizedError {
+        case invalidBaseURL
+
+        var errorDescription: String? {
+            "USER_API_BASE_URL must be an HTTPS base URL without credentials, query or fragment."
+        }
+    }
+
+    static func load(environment: [String: String] = ProcessInfo.processInfo.environment) throws -> Self {
+        // Nothing is sent over the network unless the user explicitly sets this variable.
+        guard let value = environment["USER_API_BASE_URL"] else { return .demo }
+        guard let url = URL(string: value),
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.scheme?.lowercased() == "https",
+              components.host?.isEmpty == false,
+              components.user == nil, components.password == nil,
+              components.query == nil, components.fragment == nil else {
+            throw ConfigurationError.invalidBaseURL
+        }
+        return .remote(baseURL: url)
+    }
+}

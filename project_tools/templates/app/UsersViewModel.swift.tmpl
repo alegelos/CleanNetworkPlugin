@@ -1,0 +1,31 @@
+import Combine
+
+@MainActor
+final class UsersViewModel: ObservableObject {
+    @Published private(set) var users: [User] = []
+    @Published private(set) var isLoading = false
+    @Published private(set) var errorMessage: String?
+    private let provider: any UserProviderProtocol
+
+    init(provider: any UserProviderProtocol) {
+        self.provider = provider
+    }
+
+    func load() async {
+        guard !isLoading else { return }
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+
+        do {
+            let loadedUsers = try await provider.getUsers()
+            guard !Task.isCancelled else { return }
+            users = loadedUsers
+        } catch is CancellationError {
+            // Leaving the screen is not a user-facing network failure.
+        } catch {
+            guard !Task.isCancelled else { return }
+            errorMessage = "Could not load users. Please try again."
+        }
+    }
+}

@@ -1,0 +1,18 @@
+import Foundation
+import iOSCleanNetwork
+
+struct UserAPIProvider: UserProviderProtocol {
+    let baseURL: URL
+    let session: any NetworkSessionProtocol
+
+    init(baseURL: URL, session: any NetworkSessionProtocol = URLSession.shared) {
+        self.baseURL = baseURL
+        self.session = session
+    }
+
+    func getUsers() async throws -> [User] {
+        let setup = UserAPISetup.getUsers(baseURL: baseURL)
+        let (data, _) = try await session.data(for: setup)
+        return try JSONDecoder().decode([UserResponse].self, from: data).map(\.domain)
+    }
+}

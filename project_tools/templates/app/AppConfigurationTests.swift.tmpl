@@ -1,0 +1,31 @@
+import Foundation
+import Testing
+@testable import {{APP_MODULE}}
+
+struct AppConfigurationTests {
+    @Test
+    func defaultsToOfflineDemo() throws {
+        #expect(try AppConfiguration.load(environment: [:]) == .demo)
+    }
+
+    @Test
+    func enablesRemoteOnlyWithExplicitConfiguration() throws {
+        let url = try #require(URL(string: "https://api.example.com/v1"))
+        #expect(try AppConfiguration.load(environment: ["USER_API_BASE_URL": url.absoluteString])
+                == .remote(baseURL: url))
+    }
+
+    @Test(arguments: ["", "relative", "http://api.example.com", "https://user:password@api.example.com",
+                      "https://api.example.com?token=secret", "https://api.example.com#fragment"])
+    func rejectsInvalidRemoteConfiguration(value: String) {
+        #expect(throws: AppConfiguration.ConfigurationError.self) {
+            try AppConfiguration.load(environment: ["USER_API_BASE_URL": value])
+        }
+    }
+
+    @Test
+    func demoAdapterLoadsItsBundledFixture() async throws {
+        let provider = FixtureUserProvider(bundle: Bundle(for: FixtureBundleMarker.self))
+        #expect(try await provider.getUsers().count == 3)
+    }
+}

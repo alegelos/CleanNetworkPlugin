@@ -1,0 +1,29 @@
+import Foundation
+import iOSCleanNetwork
+
+// Immutable and safe to inject into the production provider from any test.
+final class StubNetworkSession: NetworkSessionProtocol {
+    enum Failure: Error { case unavailable, unexpectedRefreshRetry }
+
+    private let result: Result<Data, any Error>
+
+    init(result: Result<Data, any Error>) {
+        self.result = result
+    }
+
+    func data(for apiRequestSetup: any ApiSetupProtocol) async throws -> (Data, URLResponse) {
+        let request = try apiRequestSetup.request
+        guard let url = request.url else { throw ApiErrors.invalidUrl }
+        let response = URLResponse(url: url, mimeType: "application/json",
+                                   expectedContentLength: 0, textEncodingName: "utf-8")
+        return (try result.get(), response)
+    }
+
+    func dataWithUnauthorizedRefreshRetry(
+        apiAccessProvider: any ApisGatewayProtocol,
+        buildEndpoint: (String) -> any ApiSetupProtocol
+    ) async throws -> (Data, URLResponse) {
+        // This fictional unauthenticated endpoint must never enter a refresh flow.
+        throw Failure.unexpectedRefreshRetry
+    }
+}

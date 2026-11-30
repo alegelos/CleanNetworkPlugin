@@ -1,0 +1,67 @@
+# {{APP_NAME}}
+
+A small SwiftUI app with Domain, Data, Presentation and explicit dependency
+composition in one app target. Open `{{APP_NAME}}.xcodeproj` in Xcode 26 or newer
+(Swift 6.2+) and run the shared `{{APP_NAME}}` scheme on an iOS 17+ simulator.
+No project generator or account credentials are required. A device build requires
+your own signing team. The package dependency resolves the exact public
+`iOSCleanNetwork` **1.0.4** tag; the first resolution needs internet access.
+
+The first launch shows Taylor, Jordan and Avery from the app's bundled
+[`Users.json`]({{APP_NAME}}/Resources/Users.json). The default app performs no API
+requests. Pull to refresh reloads the local data. The test target has its own
+fixture resource and uses Swift Testing plus `iOSCleanNetworkTesting`.
+
+## Fictional endpoint profile
+
+The sample adapter represents `GET https://api.example.com/users`, with
+`Accept: application/json`, no body, query, pagination or authentication. This is
+an example contract, not a working service. Its successful response is a JSON
+array with a required integer `id` and string `name` on every element:
+
+```json
+[
+  { "id": 1, "name": "Taylor" },
+  { "id": 2, "name": "Jordan" },
+  { "id": 3, "name": "Avery" }
+]
+```
+
+An empty array is valid. `UserResponse.domain` maps each response into `User`.
+The request appends `/users` to any base path, so `https://api.example.com/v1`
+produces `https://api.example.com/v1/users`. The base URL must not contain user
+credentials, a query or fragment. This bodyless GET does not need a request DTO.
+
+To connect a backend you control, first confirm its endpoint and response
+contract. Then set `USER_API_BASE_URL` to its HTTPS base URL in **Product → Scheme
+→ Edit Scheme → Run → Arguments → Environment Variables**. This selects the real
+`UserAPIProvider` with the SDK's `URLSession` adapter. Invalid configuration shows
+an error; network errors stay errors and never switch to demo data. Delete the
+environment variable to return to the demo. No real backend is contacted by the
+generated tests.
+
+For a different contract, adapt `UserAPISetup`, transport responses and mapping
+using your API's documentation before enabling the network path. Authentication
+belongs to your application's existing design; this profile does not generate
+tokens or infer a refresh flow. Domain and the ViewModel depend only on
+`UserProviderProtocol`.
+
+## Verification
+
+From this directory, choose an installed simulator name or UDID:
+
+```sh
+xcodebuild -list -project {{APP_NAME}}.xcodeproj
+xcodebuild test -project {{APP_NAME}}.xcodeproj -scheme {{APP_NAME}} \
+  -destination 'platform=iOS Simulator,id=<SIMULATOR_UDID>' CODE_SIGNING_ALLOWED=NO
+```
+
+Tests cover request construction, fixture resource discovery through the real
+provider, decoding and transport errors, configuration, and ViewModel success,
+retry and cancellation with a provider spy. Fixture mapping does not verify a
+real server, HTTP status responses or authentication. `UserAPISetup+Fixtures`
+belongs only to the test target. The app uses its separate `FixtureUserProvider`
+for the offline demo.
+
+This project was rendered from the CleanNetwork iOS starter profile. Generation
+does not certify a build on your machine; run the command above after editing.

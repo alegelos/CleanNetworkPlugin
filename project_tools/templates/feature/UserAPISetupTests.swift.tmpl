@@ -1,0 +1,30 @@
+import Foundation
+import iOSCleanNetwork
+import Testing
+@testable import {{APP_MODULE}}
+
+struct UserAPISetupTests {
+    @Test(arguments: ["https://api.example.com/v1", "https://api.example.com/v1/"])
+    func getUsersBuildsRequestPreservingBasePath(base: String) throws {
+        let baseURL = try #require(URL(string: base))
+        let request = try UserAPISetup.getUsers(baseURL: baseURL).request
+
+        #expect(request.url?.absoluteString == "https://api.example.com/v1/users")
+        #expect(request.httpMethod == "GET")
+        #expect(request.value(forHTTPHeaderField: "Accept") == "application/json")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(request.httpBody == nil)
+        #expect(request.url?.query == nil)
+    }
+
+    @Test(arguments: [
+        "file:///tmp/users", "relative/path", "https://api.example.com?secret=value",
+        "https://api.example.com#fragment", "https://user:password@api.example.com"
+    ])
+    func rejectsInvalidBaseURLs(base: String) throws {
+        let baseURL = try #require(URL(string: base))
+        #expect(throws: ApiErrors.invalidUrl) {
+            _ = try UserAPISetup.getUsers(baseURL: baseURL).request
+        }
+    }
+}

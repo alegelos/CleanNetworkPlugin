@@ -1,0 +1,20 @@
+import Foundation
+
+// A local adapter for the runnable demo. Only AppDependencies chooses it.
+// It never substitutes a live provider's errors with fixture values.
+struct FixtureUserProvider: UserProviderProtocol {
+    enum Failure: Error { case missingFixture }
+    let bundle: Bundle
+
+    init(bundle: Bundle = .main) {
+        self.bundle = bundle
+    }
+
+    func getUsers() async throws -> [User] {
+        guard let url = bundle.url(forResource: "Users", withExtension: "json") else {
+            throw Failure.missingFixture
+        }
+        let data = try Data(contentsOf: url)
+        return try JSONDecoder().decode([UserResponse].self, from: data).map(\.domain)
+    }
+}
