@@ -56,7 +56,7 @@ class RunningServer:
         self.base_url = f"http://127.0.0.1:{self.port}"
         self.url = f"{self.base_url}/mcp"
         environment = dict(os.environ)
-        for key in ("PUBLIC_BASE_URL", "MCP_ALLOWED_ORIGINS", "OPENAI_APPS_CHALLENGE"):
+        for key in ("PUBLIC_BASE_URL", "MCP_ALLOWED_ORIGINS", "MCP_ADDITIONAL_HOST_ORIGINS", "OPENAI_APPS_CHALLENGE"):
             environment.pop(key, None)
         environment.update(HOST="127.0.0.1", PORT=str(self.port), PYTHONDONTWRITEBYTECODE="1")
         environment.update(self.environment)
@@ -101,7 +101,10 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual((settings.host, settings.port), ("127.0.0.1", 8000))
         self.assertIsNone(settings.public_base_url)
         self.assertIsNone(settings.challenge)
-        self.assertTrue(settings.transport_security().enable_dns_rebinding_protection)
+        security = settings.transport_security()
+        self.assertTrue(security.enable_dns_rebinding_protection)
+        self.assertEqual(security.allowed_hosts, ["127.0.0.1:8000", "localhost:8000", "[::1]:8000"])
+        self.assertEqual(security.allowed_origins, [f"http://{host}" for host in security.allowed_hosts])
 
     def test_public_authority_and_additional_origins_are_explicit(self):
         settings = server.Settings.from_env({
@@ -114,6 +117,45 @@ class SettingsTests(unittest.TestCase):
         self.assertIn("https://chatgpt.com", security.allowed_origins)
         self.assertNotIn("chatgpt.com", security.allowed_hosts)
         self.assertFalse(any("*" in value for value in security.allowed_hosts + security.allowed_origins))
+
+    def test_additional_host_origins_keep_exact_authorities_separate_from_browser_origins(self):
+        settings = server.Settings.from_env({
+            "PUBLIC_BASE_URL": "https://mcp.example.com",
+            "MCP_ADDITIONAL_HOST_ORIGINS": (
+                " https://BACKEND.example.com:443/, https://site.example.com:8443, "
+                "https://[2001:db8::1], https://[2001:db8::2]:9443, https://192.0.2.1:65535, "
+            ),
+        })
+        security = settings.transport_security()
+        self.assertEqual(security.allowed_hosts[3:], [
+            "mcp.example.com", "mcp.example.com:443", "backend.example.com", "backend.example.com:443",
+            "site.example.com:8443", "[2001:db8::1]", "[2001:db8::1]:443",
+            "[2001:db8::2]:9443", "192.0.2.1:65535",
+        ])
+        self.assertEqual(security.allowed_origins, [
+            "http://127.0.0.1:8000", "http://localhost:8000", "http://[::1]:8000",
+            "https://mcp.example.com", "https://mcp.example.com:443",
+        ])
+
+    def test_additional_host_origins_are_bounded_and_validated_without_a_public_url(self):
+        origins = tuple(f"https://site{index}.example.com" for index in range(16))
+        security = server.Settings(additional_host_origins=origins).transport_security()
+        self.assertEqual(len(security.allowed_hosts), 3 + 2 * len(origins))
+        self.assertEqual(len(security.allowed_origins), 3)
+        for invalid in (
+            "null", "http://backend.example.com", "https://*.example.com", "https://backend.example.com:*",
+            "https://user:secret@backend.example.com", "https://backend.example.com/mcp",
+            "https://backend.example.com?key=value", "https://backend.example.com#fragment",
+            "https://backend.example.com:0", "https://backend.example.com:65536",
+            "https://backend.example.com:invalid", "https://back end.example.com",
+            "https://backend.example.com\n.attacker.test", "https://[2001:db8::1%" + "x" * 2048 + "]",
+        ):
+            with self.subTest(origin=invalid), self.assertRaises(ValueError):
+                server.Settings.from_env({"MCP_ADDITIONAL_HOST_ORIGINS": invalid})
+        with self.assertRaises(ValueError):
+            server.Settings.from_env({"MCP_ADDITIONAL_HOST_ORIGINS": ",".join((*origins, "https://extra.example.com"))})
+        with self.assertRaises(ValueError):
+            server.Settings(additional_host_origins=(*origins, "https://extra.example.com"))
 
     def test_bad_operator_configuration_fails_closed(self):
         cases = [
@@ -250,6 +292,21 @@ class HTTPTests(unittest.IsolatedAsyncioTestCase):
                 response = await self.rpc("tools/list", headers=headers)
                 self.assertEqual(response.status_code, expected)
 
+    async def test_both_health_paths_report_status_and_enforce_transport_policy(self):
+        async with httpx2.AsyncClient(timeout=5, trust_env=False) as http:
+            for path in ("/health", "/healthz"):
+                with self.subTest(path=path):
+                    response = await http.get(self.running.base_url + path)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.json(), {"status": "ok"})
+                    self.assertEqual(response.headers["cache-control"], "no-store")
+                    for headers, expected in (
+                        ({"Host": "attacker.example.com"}, 421),
+                        ({"Origin": "https://attacker.example.com"}, 403),
+                    ):
+                        response = await http.get(self.running.base_url + path, headers=headers)
+                        self.assertEqual(response.status_code, expected)
+
     async def test_duplicate_origin_headers_are_rejected(self):
         async with httpx2.AsyncClient(timeout=5, trust_env=False) as http:
             response = await http.post(
@@ -307,6 +364,43 @@ class HTTPTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(response.headers["cache-control"], "no-store")
                 response = await http.get(running.base_url + "/healthz", headers={"Host": "mcp.example.com.attacker.test"})
                 self.assertEqual(response.status_code, 421)
+        finally:
+            await asyncio.to_thread(running.__exit__, None, None, None)
+        self.assertEqual(running.output, "")
+
+    async def test_proxy_host_aliases_accept_clients_without_granting_browser_origins(self):
+        running = RunningServer(
+            PUBLIC_BASE_URL="https://mcp.example.com",
+            MCP_ADDITIONAL_HOST_ORIGINS="https://backend.example.com,https://site.example.com:8443,https://[2001:db8::1]",
+            MCP_ALLOWED_ORIGINS="https://chatgpt.com",
+            OPENAI_APPS_CHALLENGE="fictional-proxy-token",
+        )
+        await asyncio.to_thread(running.__enter__)
+        try:
+            async with httpx2.AsyncClient(timeout=5, trust_env=False) as http:
+                for host in ("backend.example.com", "backend.example.com:443", "site.example.com:8443", "[2001:db8::1]:443"):
+                    with self.subTest(host=host):
+                        http.headers.update({"Host": host, "Origin": "https://chatgpt.com"})
+                        async with Client(streamable_http_client(running.url, http_client=http)) as client:
+                            result = await client.call_tool("create_ios_project", PROJECT)
+                            self.assertEqual(result.structured_content, plan_project(**PROJECT))
+                        for path in ("/health", "/healthz", "/.well-known/openai-apps-challenge"):
+                            response = await http.get(running.base_url + path)
+                            self.assertEqual(response.status_code, 200)
+                for origin in ("https://backend.example.com", "https://site.example.com:8443", "https://[2001:db8::1]"):
+                    with self.subTest(origin=origin):
+                        response = await http.post(
+                            running.url, headers={**HEADERS, "Origin": origin},
+                            json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+                        )
+                        self.assertEqual(response.status_code, 403)
+                for host in (
+                    "backend.example.com.attacker.test", "attacker.backend.example.com", "backend.example.com:8443",
+                    "site.example.com", "site.example.com:443", "[2001:db8::1]:8443", "chatgpt.com",
+                ):
+                    with self.subTest(host=host):
+                        response = await http.get(running.base_url + "/health", headers={"Host": host})
+                        self.assertEqual(response.status_code, 421)
         finally:
             await asyncio.to_thread(running.__exit__, None, None, None)
         self.assertEqual(running.output, "")

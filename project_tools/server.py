@@ -4,6 +4,8 @@ Run ``python -m project_tools.server`` from the repository root. HOST defaults
 to 127.0.0.1 and PORT to 8000. For a TLS-terminating hosting proxy, bind HOST to
 0.0.0.0 and set PUBLIC_BASE_URL to the authorized HTTPS origin (no /mcp suffix).
 MCP_ALLOWED_ORIGINS optionally adds comma-separated HTTPS browser origins.
+MCP_ADDITIONAL_HOST_ORIGINS optionally adds HTTPS origins whose exact authorities
+are accepted as Host headers, without allowing additional browser origins.
 OPENAI_APPS_CHALLENGE optionally serves the deployment's verification token.
 
 Inputs contain structural metadata and SHA-256 fingerprints only. The planner
@@ -60,6 +62,7 @@ class Settings:
     public_base_url: str | None = None
     allowed_origins: tuple[str, ...] = ()
     challenge: str | None = None
+    additional_host_origins: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.host != "localhost":
@@ -74,6 +77,9 @@ class Settings:
         if len(self.allowed_origins) > 16:
             raise ValueError("At most 16 additional browser origins are supported.")
         object.__setattr__(self, "allowed_origins", tuple(https_origin(value) for value in self.allowed_origins))
+        if len(self.additional_host_origins) > 16 or any(len(value) > 2048 for value in self.additional_host_origins):
+            raise ValueError("At most 16 additional host origins of at most 2048 characters each are supported.")
+        object.__setattr__(self, "additional_host_origins", tuple(https_origin(value) for value in self.additional_host_origins))
         if self.challenge is not None and (
             not 1 <= len(self.challenge) <= 4096
             or any(not "!" <= character <= "~" for character in self.challenge)
@@ -95,6 +101,9 @@ class Settings:
                 value.strip() for value in environment.get("MCP_ALLOWED_ORIGINS", "").split(",") if value.strip()
             ),
             challenge=environment.get("OPENAI_APPS_CHALLENGE") or None,
+            additional_host_origins=tuple(
+                value.strip() for value in environment.get("MCP_ADDITIONAL_HOST_ORIGINS", "").split(",") if value.strip()
+            ),
         )
 
     def transport_security(self) -> TransportSecuritySettings:
@@ -103,13 +112,17 @@ class Settings:
         if self.port == 80:
             hosts.extend(["127.0.0.1", "localhost", "[::1]"])
             origins.extend(["http://127.0.0.1", "http://localhost", "http://[::1]"])
+        host_origins = self.additional_host_origins
         if self.public_base_url:
-            authority = urlsplit(self.public_base_url).netloc
-            hosts.append(authority)
+            host_origins = (self.public_base_url, *host_origins)
             origins.append(self.public_base_url)
             if urlsplit(self.public_base_url).port is None:
-                hosts.append(f"{authority}:443")
                 origins.append(f"{self.public_base_url}:443")
+        for origin in host_origins:
+            parsed = urlsplit(origin)
+            hosts.append(parsed.netloc)
+            if parsed.port is None:
+                hosts.append(f"{parsed.netloc}:443")
         origins.extend(self.allowed_origins)
         return TransportSecuritySettings(
             enable_dns_rebinding_protection=True,
@@ -264,7 +277,7 @@ def create_app(settings: Settings | None = None) -> ASGIApp:
     async def health(request: Request) -> JSONResponse:
         return JSONResponse({"status": "ok"})
 
-    routes = [Route("/healthz", health, methods=["GET"])]
+    routes = [Route(path, health, methods=["GET"]) for path in ("/health", "/healthz")]
     if settings.challenge:
         async def challenge(request: Request) -> PlainTextResponse:
             return PlainTextResponse(settings.challenge)
