@@ -56,7 +56,18 @@ Run the service behind HTTPS on a stable host you control. The container builds 
 docker build -f project_tools/Dockerfile -t cleannetwork-projects .
 ```
 
-Set `HOST=0.0.0.0`, `PORT` to the listener port, and `PUBLIC_BASE_URL` to the external HTTPS origin. Route the public `/mcp` path to the service and preserve the public Host header. Check `/healthz`. To serve a verification challenge, set `OPENAI_APPS_CHALLENGE` to the token shown for your domain in the portal. If the portal asks to verify the parent domain, serve the challenge on that exact host. Configure your provider to keep request bodies and tool arguments out of infrastructure logs.
+Set `HOST=0.0.0.0`, `PORT` to the listener port, and `PUBLIC_BASE_URL` to the external HTTPS origin. Route the public `/mcp` path to the service. When a proxy forwards a different Host header, set `MCP_ADDITIONAL_HOST_ORIGINS` to a comma-separated list of the exact HTTPS origins whose authorities the service should accept. For Firebase Hosting rewrites to Cloud Run, include the backend origin used by the rewrite and any additional site origins you serve. For example:
+
+```sh
+PUBLIC_BASE_URL=https://mcp.example.com
+MCP_ADDITIONAL_HOST_ORIGINS=https://backend.example.com,https://site.example.com
+```
+
+Replace those fictional origins with the deployed origins. The additional list defaults to empty and accepts at most 16 origins of at most 2048 characters each. Credentials, paths other than `/`, query strings, fragments and wildcards are rejected. IPv6 literals and explicit ports are supported; HTTPS port 443 is accepted with or without the explicit port, while other ports must match exactly. These entries authorize Host headers only. `MCP_ALLOWED_ORIGINS` independently allows additional HTTPS browser Origin headers and does not authorize Host headers. `PUBLIC_BASE_URL` continues to authorize its own Host and Origin.
+
+Check `/health` for `{"status":"ok"}`. The `/healthz` alias remains available for existing local checks, but use `/health` through Cloud Run: Google reserves some paths ending in `z`, which can return a frontend 404 before reaching the container. See [Cloud Run's reserved URL paths](https://docs.cloud.google.com/run/docs/known-issues#ah). Both health routes enforce the same Host and Origin validation as `/mcp`.
+
+To serve a verification challenge, set `OPENAI_APPS_CHALLENGE` to the token shown for your domain in the portal. If the portal asks to verify the parent domain, serve the challenge on that exact host. Configure your provider to keep request bodies and tool arguments out of infrastructure logs.
 
 Build the Projects ZIP with the production endpoint. The manifest includes the walkthrough above, release notes and eight review scenarios. Use `--demo-url` to supply a different public video URL.
 
