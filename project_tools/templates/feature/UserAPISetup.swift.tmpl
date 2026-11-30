@@ -1,0 +1,43 @@
+import Foundation
+import iOSCleanNetwork
+
+enum UserAPISetup: ApiSetupProtocol {
+    case getUsers(baseURL: URL)
+
+    private var baseURL: URL {
+        switch self {
+        case .getUsers(let baseURL): baseURL
+        }
+    }
+
+    var path: String { "users" }
+    var method: HttpMethod { .get }
+    var headers: [String: String] { ["Accept": "application/json"] }
+    var body: Data? { nil }
+    var queryItems: [URLQueryItem] { [] }
+
+    var request: URLRequest {
+        get throws {
+            guard let base = URLComponents(url: baseURL, resolvingAgainstBaseURL: false),
+                  let scheme = base.scheme?.lowercased(),
+                  ["https", "http"].contains(scheme),
+                  base.host?.isEmpty == false,
+                  base.user == nil, base.password == nil,
+                  base.query == nil, base.fragment == nil,
+                  var components = URLComponents(
+                    url: baseURL.appendingPathComponent(path),
+                    resolvingAgainstBaseURL: false
+                  ) else {
+                throw ApiErrors.invalidUrl
+            }
+
+            components.queryItems = queryItems.isEmpty ? nil : queryItems
+            guard let url = components.url else { throw ApiErrors.invalidUrl }
+            var request = URLRequest(url: url)
+            request.httpMethod = method.rawValue
+            request.allHTTPHeaderFields = headers
+            request.httpBody = body
+            return request
+        }
+    }
+}

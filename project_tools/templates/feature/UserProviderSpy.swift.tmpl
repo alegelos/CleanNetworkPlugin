@@ -1,0 +1,23 @@
+import iOSCleanNetworkTesting
+@testable import {{APP_MODULE}}
+
+// Swift 6.2 isolated conformance keeps the SDK's mutable spy helpers on MainActor.
+// Create a fresh spy per test. Production providers remain independent of UI actors.
+@MainActor
+final class UserProviderSpy: UserProviderProtocol, @MainActor ProviderSpyProtocol {
+    enum MethodKey: Hashable, CaseIterable { case getUsers }
+
+    var invocationsCount: [MethodKey: Int] = [:]
+    var failingMethos: [(method: MethodKey, error: any Error)] = []
+    private let wrapped: any UserProviderProtocol
+
+    init(wrapping wrapped: any UserProviderProtocol) {
+        self.wrapped = wrapped
+    }
+
+    func getUsers() async throws -> [User] {
+        increment(.getUsers)
+        try validateFailingMethods(method: .getUsers)
+        return try await wrapped.getUsers()
+    }
+}

@@ -1,0 +1,13 @@
+struct AppDependencies {
+    let userProvider: any UserProviderProtocol
+    let sourceDescription: String
+
+    static func make(configuration: AppConfiguration) -> Self {
+        switch configuration {
+        case .demo:
+            AppDependencies(userProvider: FixtureUserProvider(), sourceDescription: "Local demo")
+        case .remote(let baseURL):
+            AppDependencies(userProvider: UserAPIProvider(baseURL: baseURL), sourceDescription: "Connected API")
+        }
+    }
+}

@@ -1,0 +1,12 @@
+*
+!project_tools/
+project_tools/*
+!project_tools/Dockerfile
+!project_tools/requirements.txt
+!project_tools/server.py
+!project_tools/planner.py
+!project_tools/inputs.py
+!project_tools/origins.py
+!project_tools/render.py
+!project_tools/templates/
+!project_tools/templates/**

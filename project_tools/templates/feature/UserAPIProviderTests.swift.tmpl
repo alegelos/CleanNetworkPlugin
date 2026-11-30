@@ -1,0 +1,58 @@
+import Foundation
+import iOSCleanNetworkTesting
+import Testing
+@testable import {{APP_MODULE}}
+
+struct UserAPIProviderTests {
+    @Test
+    func mapsFixtureThroughProductionProvider() async throws {
+        let baseURL = try #require(URL(string: "https://api.example.com"))
+        let provider = UserAPIProvider(baseURL: baseURL, session: MockedURLSession())
+
+        let users = try await provider.getUsers()
+
+        #expect(users == [User(id: 1, name: "Taylor"), User(id: 2, name: "Jordan"),
+                          User(id: 3, name: "Avery")])
+    }
+
+    @Test
+    func acceptsEmptyResponseList() async throws {
+        let baseURL = try #require(URL(string: "https://api.example.com"))
+        let session = StubNetworkSession(result: .success(Data("[]".utf8)))
+        let provider = UserAPIProvider(baseURL: baseURL, session: session)
+
+        #expect(try await provider.getUsers().isEmpty)
+    }
+
+    @Test(arguments: [#"[{"id":"one","name":"Taylor"}]"#, #"[{"id":1}]"#, #"{"users":[]}"#])
+    func propagatesDecodingErrors(json: String) async throws {
+        let baseURL = try #require(URL(string: "https://api.example.com"))
+        let session = StubNetworkSession(result: .success(Data(json.utf8)))
+        let provider = UserAPIProvider(baseURL: baseURL, session: session)
+
+        await #expect(throws: DecodingError.self) { try await provider.getUsers() }
+    }
+
+    @Test
+    func propagatesTransportError() async throws {
+        let baseURL = try #require(URL(string: "https://api.example.com"))
+        let session = StubNetworkSession(result: .failure(StubNetworkSession.Failure.unavailable))
+        let provider = UserAPIProvider(baseURL: baseURL, session: session)
+
+        await #expect(throws: StubNetworkSession.Failure.unavailable) {
+            try await provider.getUsers()
+        }
+    }
+
+    @Test @MainActor
+    func spyCountsFailureAndForwardsTheNextCall() async throws {
+        let expected = [User(id: 1, name: "Taylor")]
+        let spy = UserProviderSpy(wrapping: UserProviderStub(users: expected))
+        spy.failingMethods([(.getUsers, StubNetworkSession.Failure.unavailable)])
+
+        await #expect(throws: StubNetworkSession.Failure.unavailable) { try await spy.getUsers() }
+        #expect(try await spy.getUsers() == expected)
+        spy.assertExpectedInvocations([(.getUsers, 2)])
+        #expect(spy.failingMethos.isEmpty)
+    }
+}

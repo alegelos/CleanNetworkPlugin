@@ -22,3 +22,22 @@ jobs:
         run: python3 -m unittest discover -s tests -v
       - name: Build and round-trip the release archives
         run: python3 scripts/build_plugin.py
+
+  projects:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14'
+      - run: python -m pip install --only-binary=:all: -r project_tools/requirements.txt
+      - run: python -m unittest discover -s tests_projects -v
+      - name: Build and start the MCP container
+        run: |
+          docker build -f project_tools/Dockerfile -t cleannetwork-projects .
+          docker run -d --name projects -p 127.0.0.1:8000:8000 cleannetwork-projects
+          curl --retry 10 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:8000/healthz
+          python -m project_tools.check_service http://127.0.0.1:8000/mcp

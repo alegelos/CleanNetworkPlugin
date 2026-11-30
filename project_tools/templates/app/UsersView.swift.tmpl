@@ -1,0 +1,51 @@
+import SwiftUI
+
+struct UsersView: View {
+    @StateObject private var viewModel: UsersViewModel
+    let sourceDescription: String
+
+    init(provider: any UserProviderProtocol, sourceDescription: String) {
+        _viewModel = StateObject(wrappedValue: UsersViewModel(provider: provider))
+        self.sourceDescription = sourceDescription
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(viewModel.users) { user in
+                        HStack(spacing: 12) {
+                            Image(systemName: "person.crop.circle.fill")
+                                .font(.title2)
+                                .foregroundStyle(.tint)
+                                .accessibilityHidden(true)
+                            Text(user.name)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                } header: {
+                    Text(sourceDescription)
+                }
+
+                if let errorMessage = viewModel.errorMessage {
+                    Section {
+                        Text(errorMessage).foregroundStyle(.secondary)
+                        Button("Try again") { Task { await viewModel.load() } }
+                            .disabled(viewModel.isLoading)
+                    }
+                }
+            }
+            .navigationTitle("Users")
+            .overlay {
+                if viewModel.isLoading && viewModel.users.isEmpty {
+                    ProgressView("Loading users")
+                } else if viewModel.users.isEmpty && viewModel.errorMessage == nil {
+                    ContentUnavailableView("No users", systemImage: "person.2",
+                                           description: Text("Users will appear here when available."))
+                }
+            }
+            .refreshable { await viewModel.load() }
+            .task { await viewModel.load() }
+        }
+    }
+}

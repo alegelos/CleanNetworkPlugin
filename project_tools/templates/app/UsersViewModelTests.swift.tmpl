@@ -1,0 +1,71 @@
+import Foundation
+import Testing
+@testable import {{APP_MODULE}}
+
+@MainActor
+struct UsersViewModelTests {
+    @Test
+    func loadsDomainValuesUsingInjectedProvider() async {
+        let expected = [User(id: 1, name: "Taylor"), User(id: 2, name: "Jordan")]
+        let spy = UserProviderSpy(wrapping: UserProviderStub(users: expected))
+        let model = UsersViewModel(provider: spy)
+
+        await model.load()
+
+        #expect(model.users == expected)
+        #expect(!model.isLoading)
+        #expect(model.errorMessage == nil)
+        spy.assertExpectedInvocations([(.getUsers, 1)])
+    }
+
+    @Test
+    func failureCanBeRetriedAndClearsTheError() async {
+        let expected = [User(id: 3, name: "Avery")]
+        let spy = UserProviderSpy(wrapping: UserProviderStub(users: expected))
+        spy.failingMethods([(.getUsers, StubNetworkSession.Failure.unavailable)])
+        let model = UsersViewModel(provider: spy)
+
+        await model.load()
+
+        #expect(model.users.isEmpty)
+        #expect(model.errorMessage != nil)
+        #expect(!model.isLoading)
+
+        await model.load()
+
+        #expect(model.users == expected)
+        #expect(model.errorMessage == nil)
+        #expect(!model.isLoading)
+        spy.assertExpectedInvocations([(.getUsers, 2)])
+    }
+
+    @Test
+    func refreshFailureKeepsPreviouslyLoadedUsers() async {
+        let expected = [User(id: 1, name: "Taylor")]
+        let spy = UserProviderSpy(wrapping: UserProviderStub(users: expected))
+        let model = UsersViewModel(provider: spy)
+        await model.load()
+        spy.failingMethods([(.getUsers, StubNetworkSession.Failure.unavailable)])
+
+        await model.load()
+
+        #expect(model.users == expected)
+        #expect(model.errorMessage != nil)
+        #expect(!model.isLoading)
+        spy.assertExpectedInvocations([(.getUsers, 2)])
+    }
+
+    @Test
+    func cancellationDoesNotShowAnError() async {
+        let spy = UserProviderSpy(wrapping: UserProviderStub(users: []))
+        spy.failingMethods([(.getUsers, CancellationError())])
+        let model = UsersViewModel(provider: spy)
+
+        await model.load()
+
+        #expect(model.users.isEmpty)
+        #expect(model.errorMessage == nil)
+        #expect(!model.isLoading)
+        spy.assertExpectedInvocations([(.getUsers, 1)])
+    }
+}

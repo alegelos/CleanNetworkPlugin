@@ -1,0 +1,21 @@
+import SwiftUI
+
+@main
+@MainActor
+struct {{APP_NAME}}App: App {
+    private let configuration = Result { try AppConfiguration.load() }
+
+    var body: some Scene {
+        WindowGroup {
+            switch configuration {
+            case .success(let configuration):
+                let dependencies = AppDependencies.make(configuration: configuration)
+                UsersView(provider: dependencies.userProvider,
+                          sourceDescription: dependencies.sourceDescription)
+            case .failure(let error):
+                ContentUnavailableView("Configuration error", systemImage: "exclamationmark.triangle",
+                                       description: Text(error.localizedDescription))
+            }
+        }
+    }
+}
