@@ -79,6 +79,8 @@ class Settings:
         object.__setattr__(self, "allowed_origins", tuple(https_origin(value) for value in self.allowed_origins))
         if len(self.additional_host_origins) > 16 or any(len(value) > 2048 for value in self.additional_host_origins):
             raise ValueError("At most 16 additional host origins of at most 2048 characters each are supported.")
+        if any("*" in value for value in self.additional_host_origins):
+            raise ValueError("Additional host origins must not contain wildcards.")
         object.__setattr__(self, "additional_host_origins", tuple(https_origin(value) for value in self.additional_host_origins))
         if self.challenge is not None and (
             not 1 <= len(self.challenge) <= 4096

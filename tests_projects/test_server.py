@@ -144,6 +144,7 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(len(security.allowed_origins), 3)
         for invalid in (
             "null", "http://backend.example.com", "https://*.example.com", "https://backend.example.com:*",
+            "https://[fe80::1%*]",
             "https://user:secret@backend.example.com", "https://backend.example.com/mcp",
             "https://backend.example.com?key=value", "https://backend.example.com#fragment",
             "https://backend.example.com:0", "https://backend.example.com:65536",
