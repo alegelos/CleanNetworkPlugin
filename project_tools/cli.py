@@ -91,12 +91,14 @@ def destination_parent(stack, root_fd, relative, created_dirs):
 def apply_plan(root, plan):
     """Create new files only. A preflight conflict stops the whole plan."""
     adoption = plan.get('adoption', {})
-    if adoption.get('status') in ('review_required', 'invalid_receipt'):
-        raise ValueError('Recorded integration changed. Review the reported paths before applying.')
+    if adoption.get('issues') or adoption.get('status') in ('review_required', 'invalid_receipt'):
+        raise ValueError('The integration needs review. Check the paths reported in the preview.')
     files = plan['files']
     conflicts = [item['path'] for item in files if item['status'] == 'conflict']
     if conflicts:
         raise ValueError('Existing files differ: ' + ', '.join(conflicts))
+    if plan.get('has_conflicts'):
+        raise ValueError('Resolve the conflicts reported in the preview before applying.')
     pending = []
     for item in files:
         target = local_path(root, item['path'])

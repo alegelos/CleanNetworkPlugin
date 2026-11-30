@@ -40,5 +40,8 @@ jobs:
         run: |
           docker build -f project_tools/Dockerfile -t cleannetwork-projects .
           docker run -d --name projects -p 127.0.0.1:8000:8000 cleannetwork-projects
-          curl --retry 10 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:8000/healthz
+          if ! curl --retry 12 --retry-delay 1 --retry-all-errors --max-time 3 -fsS http://127.0.0.1:8000/healthz; then
+            docker logs projects
+            exit 1
+          fi
           python -m project_tools.check_service http://127.0.0.1:8000/mcp

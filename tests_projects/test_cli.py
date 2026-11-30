@@ -82,3 +82,10 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(rerecorded['adoption']['watch_paths'], ['App/Composition.swift'])
         wiring.write_text('// Updated wiring')
         self.assertEqual(run()['adoption']['status'], 'review_required')
+
+    def test_missing_integration_input_blocks_new_files(self):
+        plan = {'files': [entry('App/New.swift', 'new')], 'has_conflicts': True,
+                'adoption': {'status': 'unrecorded', 'issues': [{'code': 'missing_file'}]}}
+        with self.assertRaisesRegex(ValueError, 'review'):
+            apply_plan(self.root, plan)
+        self.assertFalse((self.root / 'App').exists())
