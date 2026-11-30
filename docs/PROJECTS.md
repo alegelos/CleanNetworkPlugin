@@ -2,6 +2,8 @@
 
 CleanNetwork Projects can create a SwiftUI app backed by fictional Users data, or plan how to adopt the same architecture in an existing iOS app. The versioned profile uses iOSCleanNetwork 1.0.4, a single application module and its tests. Android endpoint integration remains available through the bundled guide.
 
+Watch the [walkthrough of both iOS workflows](https://github.com/alegelos/CleanNetworkPlugin/blob/main/docs/media/projects-demo.mp4).
+
 ## Try it locally
 
 From a checkout of this repository, with Python 3.10+ and Xcode with Swift 6.2+, generate a preview. The JSON lists the destination, status and checksum of each planned file. A new file also includes its complete contents.
@@ -56,10 +58,10 @@ docker build -f project_tools/Dockerfile -t cleannetwork-projects .
 
 Set `HOST=0.0.0.0`, `PORT` to the listener port, and `PUBLIC_BASE_URL` to the external HTTPS origin. Route the public `/mcp` path to the service and preserve the public Host header. Check `/healthz`. To serve a verification challenge, set `OPENAI_APPS_CHALLENGE` to the token shown for your domain in the portal. If the portal asks to verify the parent domain, serve the challenge on that exact host. Configure your provider to keep request bodies and tool arguments out of infrastructure logs.
 
-Build the separate Projects ZIP with the production endpoint and a reviewer-accessible demo video:
+Build the Projects ZIP with the production endpoint. The manifest includes the walkthrough above, release notes and eight review scenarios. Use `--demo-url` to supply a different public video URL.
 
 ```sh
-python3 -m project_tools.package_plugin --endpoint "$PROJECTS_MCP_URL" --demo-url "$PROJECTS_REVIEW_VIDEO_URL"
+python3 -m project_tools.package_plugin --endpoint "$PROJECTS_MCP_URL"
 ```
 
 Use the plugin-root ZIP from `dist/projects/` for a new **With MCP** submission. The package includes the public MCP configuration and review cases. Uploading the original skills-only release or a loopback development build cannot connect that production service. Complete domain verification, tool scans and review in the [OpenAI portal](https://platform.openai.com/plugins).

@@ -26,7 +26,7 @@ Call `plan_ios_migration` with relative directory names, the module name, versio
 
 ## Recognize a reviewed adoption on later runs
 
-Save the JSON result of the migration tool to a temporary file outside the consumer checkout. The packaged [local receipt helper](scripts/adoption.py) reads checkout files locally. On every adoption run, reconcile that result before proposing edits:
+Save the JSON result of the migration tool to a temporary file outside the consumer checkout. The packaged `scripts/adoption.py` helper reads checkout files locally. On every adoption run, reconcile that result before proposing edits:
 
 ```sh
 python3 /path/to/installed/ios-projects/scripts/adoption.py check --root "$PROJECT_DIR" --plan "$PLAN_JSON"

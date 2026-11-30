@@ -296,9 +296,12 @@ def _object(pairs):
 
 
 def _json(data: bytes) -> dict:
+    def reject_constant(_value):
+        raise ValueError("Non-finite JSON numbers are not allowed")
+
     try:
         result = json.loads(data.decode("utf-8"), object_pairs_hook=_object,
-                            parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
+                            parse_constant=reject_constant)
     except (ValueError, UnicodeError, RecursionError):
         raise AdoptionError("invalid_json", "The JSON document is invalid or ambiguous.") from None
     if not isinstance(result, dict):
@@ -461,6 +464,7 @@ def reconcile_adoption(root: Path, plan: dict) -> dict:
         for item in result["files"]:
             path = item["path"]
             previous_status = item["status"]
+            item["sha256"] = model["files"][path]
             item.pop("adopted_sha256", None)
             item.pop("existing_sha256", None)
             try:

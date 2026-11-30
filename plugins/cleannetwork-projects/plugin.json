@@ -31,6 +31,7 @@
         "release_notes": "Initial Projects release. Generate a runnable SwiftUI Users app or adapt an existing Users feature with deterministic file plans, local collision checks, and tests."
       },
       "review": {
+        "demo_recording_url": "https://github.com/alegelos/CleanNetworkPlugin/blob/main/docs/media/projects-demo.mp4",
         "test_cases": {
           "positive": [
             {"description":"Create a SwiftUI app","prompt":"Create an iOS app named UserDemo with bundle ID com.example.UserDemo in a new directory.","tools_triggered":"create_ios_project","expected_behavior":"Return Xcode project files, a fixture-backed Users screen and tests for the new app."},
