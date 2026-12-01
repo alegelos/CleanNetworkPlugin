@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "cleannetwork-projects",
-  "version": "0.1.0",
-  "description": "Generate a SwiftUI app or plan a tested Users feature migration with CleanNetwork.",
+  "version": "0.2.0",
+  "description": "Create SwiftUI projects, migrate a Users feature, and add features or fix bugs in iOS apps that use CleanNetwork.",
   "author": {"name": "alegelos"},
   "license": "MIT",
   "homepage": "https://github.com/alegelos/CleanNetworkPlugin",
@@ -12,8 +12,8 @@
       "onboardingSkill": "./skills/ios-projects/SKILL.md",
       "interface": {
         "displayName": "CleanNetwork Projects",
-        "shortDescription": "Build SwiftUI project starters",
-        "longDescription": "Generate a buildable SwiftUI project with a fixture-backed Users screen, or plan the files and dependency changes for adopting CleanNetwork in an existing iOS app. The coding agent applies the changes in your workspace.",
+        "shortDescription": "Build and maintain iOS apps",
+        "longDescription": "Create a SwiftUI starter or migrate an existing Users feature. In a project that already uses CleanNetwork, the coding agent adds features and fixes bugs in your checkout, using the existing architecture and tests. An optional ub-mode skill supports test-driven development.",
         "developerName": "alegelos",
         "category": "Developer Tools",
         "logo": "./assets/icon.png",
@@ -24,11 +24,12 @@
         "termsOfServiceURL": "https://github.com/alegelos/CleanNetworkPlugin/blob/main/docs/PROJECTS_TERMS.md",
         "defaultPrompt": [
           "Create a SwiftUI app that displays sample users and includes tests.",
-          "Adapt the Users feature in my iOS app to CleanNetwork and keep its screen."
+          "Adapt the Users feature in my iOS app to CleanNetwork and keep its screen.",
+          "Add search to the Users screen in my CleanNetwork app and test it."
         ]
       },
       "publication": {
-        "release_notes": "Initial Projects release. Generate a runnable SwiftUI Users app or adapt an existing Users feature with deterministic file plans, local collision checks, and tests."
+        "release_notes": "Add features and fix regressions directly in an existing CleanNetwork iOS project. Includes an optional adaptation of ub-mode for test-driven changes."
       },
       "review": {
         "demo_recording_url": "https://github.com/alegelos/CleanNetworkPlugin/blob/main/docs/media/projects-demo.mp4",

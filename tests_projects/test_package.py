@@ -1,4 +1,7 @@
+import hashlib
 import json
+import posixpath
+import re
 import tempfile
 import unittest
 import zipfile
@@ -7,6 +10,35 @@ from project_tools.package_plugin import build, service_url
 
 
 class ProjectPackageTests(unittest.TestCase):
+    def test_installed_project_workflows_have_their_references_and_upstream_notice(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive, _ = build('http://127.0.0.1:8000/mcp', temp, development=True)
+            with zipfile.ZipFile(archive) as package:
+                entries = set(package.namelist())
+                onboarding = 'skills/ios-projects/SKILL.md'
+                maintenance = 'skills/ios-projects/references/maintenance.md'
+                optional = 'skills/ub-mode/SKILL.md'
+                linked = {}
+                for entry in (onboarding, maintenance, optional):
+                    body = package.read(entry).decode()
+                    targets = re.findall(r'\[[^\]]+\]\(([^)]+)\)', body)
+                    linked[entry] = set()
+                    for target in targets:
+                        if target.startswith(('https://', '#')):
+                            continue
+                        relative = target.split('#', 1)[0]
+                        member = posixpath.normpath(posixpath.join(posixpath.dirname(entry), relative))
+                        self.assertIn(member, entries, f'{entry} links to missing {member}')
+                        linked[entry].add(member)
+                self.assertIn(maintenance, linked[onboarding])
+                self.assertIn(optional, linked[onboarding])
+                self.assertIn('skills/ioscleannetwork/references/integration.md', linked[maintenance])
+                self.assertIn('skills/ub-mode/agents/openai.yaml', entries)
+                provenance = json.loads(package.read('skills/ub-mode/upstream.json'))
+                notice = package.read('skills/ub-mode/LICENSE')
+                self.assertEqual(hashlib.sha256(notice).hexdigest(),
+                                 provenance['upstream_files']['LICENSE']['sha256'])
+
     def test_portable_package_and_marketplace_use_the_same_mcp(self):
         with tempfile.TemporaryDirectory() as temp:
             archive, market = build('http://127.0.0.1:8000/mcp', temp, development=True)
@@ -14,6 +46,7 @@ class ProjectPackageTests(unittest.TestCase):
                 manifest = json.loads(package.read('plugin.json'))
                 self.assertEqual(manifest['name'], 'cleannetwork-projects')
                 settings = manifest['extensions']['com.openai']
+                self.assertLessEqual(len(settings['interface']['shortDescription']), 30)
                 self.assertIn(settings['onboardingSkill'][2:], package.namelist())
                 self.assertIn('skills/ios-projects/scripts/adoption.py', package.namelist())
                 self.assertIn('skills/ioscleannetwork/references/integration.md', package.namelist())

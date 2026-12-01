@@ -18,9 +18,9 @@ guides and examples are copied unchanged from pinned upstream Git commits.
 Both clients share these sources. The Claude account upload adapts a few example
 file paths to its upload limits, as described below.
 
-## Create an iOS project or adapt a Users feature
+## Create and maintain iOS projects
 
-The companion **CleanNetwork Projects** generator creates a SwiftUI Xcode project or prepares a migration for an existing app. Run it locally or connect its MCP service. [Generator and installation guide](https://github.com/alegelos/CleanNetworkPlugin/blob/main/docs/PROJECTS.md).
+The companion **CleanNetwork Projects** plugin creates a SwiftUI Xcode project, migrates an existing Users feature, and helps you add features or fix bugs in a project that already uses CleanNetwork. In a consumer checkout, the coding agent uses the existing implementation and tests. [Generator and installation guide](https://github.com/alegelos/CleanNetworkPlugin/blob/main/docs/PROJECTS.md).
 
 ## Install from GitHub
 

@@ -8,6 +8,8 @@ When you request a project, the host sends the app name, bundle identifier and a
 
 The service uses these inputs in memory to produce a plan and return it to the host in the same request. Its application code does not save the arguments, generated files or a session history. The transport and hosting provider process connection information such as IP addresses and request times to deliver the service. Infrastructure retention depends on the operator's hosting configuration.
 
+When adding a feature or fixing a bug in an existing CleanNetwork project, the coding agent reads the checkout through your AI host. These workflows and the optional ub-mode instructions do not send your source, logs or test data to the Projects MCP service.
+
 ## Your choices
 
 You choose which project information to provide. A user with a local coding agent can inspect and apply the proposed changes on their own computer. After a reviewed migration, the local helper can store relative paths and checksums in a receipt under `.cleannetwork/` in your project. You can delete that receipt at any time. The public repository also supports running the generator locally. Your AI host handles conversations, tool calls and workspace permissions under its own policies. An Xcode build can download dependencies from GitHub, and an app you connect to a backend uses that backend's data practices.
