@@ -5,7 +5,7 @@
   "omitted": [
     "plugin.json"
   ],
-  "source_lock_sha256": "95524a73883135e711073642448442c8d511bde6c31058076e3510cbefa26859",
+  "source_lock_sha256": "95ebfb138ce5f0b5b68bd2fb406e36a07543f80ddfc9d9437bae79482dc09647",
   "target": "claude-account-upload",
   "transformations": [
     {
@@ -114,19 +114,19 @@
     },
     {
       "executable": false,
-      "output": "skills/ioscleannetwork/assets/UserExample/Tests/UserExampleTests/Support/UserAPISetupFixtures.swift",
-      "output_sha256": "607fb7f10610c3a96235cb226ccb5cb447ede731fa50d859ea1926306813ace1",
+      "output": "skills/ioscleannetwork/assets/UserExample/Tests/UserExampleTests/Data/Providers/UserAPI/UserAPISetupJson.swift",
+      "output_sha256": "a240e2d1f01c86c605315f18c58222e9c85cad0a50aff4da21e47137bdade239",
       "reason": "rename-swift-fixture",
-      "source": "skills/ioscleannetwork/assets/UserExample/Tests/UserExampleTests/Support/UserAPISetup+Fixtures.swift",
-      "source_sha256": "607fb7f10610c3a96235cb226ccb5cb447ede731fa50d859ea1926306813ace1"
+      "source": "skills/ioscleannetwork/assets/UserExample/Tests/UserExampleTests/Data/Providers/UserAPI/UserAPISetup+Json.swift",
+      "source_sha256": "a240e2d1f01c86c605315f18c58222e9c85cad0a50aff4da21e47137bdade239"
     },
     {
       "executable": false,
       "output": "skills/ioscleannetwork/references/integration.md",
-      "output_sha256": "d935744bedd0a2523e37a9da79a74ef2ccfea313fb6db798af072e3c57831cd6",
+      "output_sha256": "39fba80a1d171f1a180cc34534c8bcb11c5b80396da057f9b47d55cf1cd9b1af",
       "reason": "update-swift-fixture-link",
       "source": "skills/ioscleannetwork/references/integration.md",
-      "source_sha256": "b59da1ff9ef27424daa85c5234eb04cd1878cfc80fc7b9c498cf828e251184f4"
+      "source_sha256": "6166b24e28e768e2ec9af80368dcc550ade14a69556a874ca90427c645c87a76"
     }
   ]
 }

@@ -1,72 +1,271 @@
 # Integrating iOSCleanNetwork
 
-This is the technical reference for the [iOSCleanNetwork skill](../SKILL.md). The [executable User example](../assets/UserExample/) contains the complete implementation and tests; use it as a pattern, adapting the existing application's structure and conventions.
+The [iOSCleanNetwork skill](../SKILL.md) and its [complete User example](../assets/UserExample/)
+define the folders, names, wiring and XCTest structure for every integration.
+Read this guide and the whole example, including the manifest and fixtures,
+before implementing the feature.
 
 ## Establish the contract first
 
-1. Inspect the host's dependency declaration, resolved package version, SDK interfaces and existing networking code. These instructions and the example use SDK **1.0.4** as their baseline; the example's dependency requirement starts at `1.0.4`. Follow the version actually installed and check compatibility before using another version's API. SDK 1.0.4 declares Swift tools 6.2 and iOS 15 as its minimum iOS deployment target.
-2. Read the supplied endpoint documentation or schema and request/response examples. Confirm the base URL, paths, methods, parameters, payloads, response shapes and authentication needed by the requested feature. Do not invent fields, pagination, token storage or unsupported methods.
-3. Reuse existing Domain contracts, dependency injection, targets and folders. Add only missing files. Ask for essential missing API information while progressing with independent work; do not replace a working architecture with the example's package layout.
-4. Implement in the host project by default. Produce a standalone package or downloadable zip when requested; packaging is not a prerequisite for an integration in an existing checkout.
+1. Inspect the dependency, resolved SDK, interfaces and any existing providers.
+   This guide targets **1.0.5**. The public API is unchanged since **1.0.4**,
+   so the example still starts at `from: "1.0.4"`. Check other versions against
+   the installed source. The SDK requires Swift tools 6.2 and iOS 15 or later.
+2. Establish the base URL, routing, method, path, parameters, headers, payloads,
+   response fields, optionality and authentication from the API contract.
+   For a migration, trace the request the host actually sends and how its
+   callers handle failures. Apply [the migration rules](#migrating-an-endpoint-the-host-already-calls)
+   even for a proof of concept. Ask about missing facts that affect behavior.
+   Do not invent fields, credentials, pagination or token refresh.
+3. Reuse existing Domain models and source and unit-test targets. Create
+   missing pattern folders alongside the current network layer. Reuse an
+   existing SDK dependency. See the [example manifest](../assets/UserExample/Package.swift).
+4. Work in the consumer checkout. Deliver a standalone package or ZIP when
+   requested. Use fictional User or Item data and `example.com` in examples
+   and new fixtures. Keep the host's own base URL in an actual migration.
 
-The runtime product is `iOSCleanNetwork`. Add `iOSCleanNetworkTesting` to the relevant test target for fixtures and spies. Do not duplicate an SDK dependency already present in the host. The [example manifest](../assets/UserExample/Package.swift) shows dependency declarations, target boundaries and resource processing.
+## Fixed layout and names
 
-## Keep Domain independent of transport
+Work inside the owning source target and its unit-test target. Create missing
+`Domain` and `Data` folders directly under `<SourceRoot>`, beside any existing
+networking folder. Never put them inside that folder or create modules or
+targets for them. Reuse existing Domain models and an existing composition
+root in place. Omit composition only for an unwired migration.
 
-The example groups `GET /users/{id}` and `POST /users` behind one `UserAPISetup` enum and one `UserAPIProvider`. Its fictional base URL is `https://api.example.com`. Group related endpoints this way when it fits the host's conventions.
+```text
+<SourceRoot>/
+├── Composition/
+│   ├── <Module>Configuration.swift
+│   └── <Module>Module.swift
+├── Domain/
+│   ├── Models/<Model>.swift
+│   └── Providers/<Feature>/<Feature>ProviderProtocol.swift
+└── Data/
+    └── APIs/<API>/
+        ├── <API>Setup.swift
+        ├── <API>Provider.swift
+        ├── RequestsDTOs/<Case>RequestDTO.swift
+        └── ResponsesDTOs/<Case>ResponseDTO.swift
+
+<TestRoot>/
+└── Data/
+    └── Providers/
+        ├── <Module>ServiceProviderSpy.swift
+        └── <API>/
+            ├── <API>ProviderTests.swift
+            ├── <API>Setup+Json.swift
+            ├── <Feature>ProviderSpy.swift
+            └── Jsons/<case>_<outcome>.json
+```
+
+| Placeholder | Meaning | User example |
+| --- | --- | --- |
+| `<SourceRoot>` | Directory containing the module's features. Use the parent of the networking folder that owns the existing call, or of the topmost networking folder for a new call (`Sources/App/Network` gives `Sources/App`). Otherwise use the source target's directory. | `Sources/UserExample` |
+| `<TestRoot>` | Directory of that module's unit-test target | `Tests/UserExampleTests` |
+| `<Module>` | Source target name | `UserExample` |
+| `<API>` | Full backend service name plus `API`. Expand abbreviations using the project's service documentation, routing or host names. Use one Setup and provider per service, never one per endpoint. | `UserAPI` |
+| `<Feature>` | Domain capability exposed by the protocol, usually the model its methods return | `User` |
+| `<case>`, `<Case>` | Endpoint resource in lowerCamelCase and UpperCamelCase. `POST /item-details` gives `itemDetails` even for `getItemDetails`. Add a verb only when cases share a resource, as in `getUser` and `createUser`. | `createUser`, `CreateUser` |
+| `<Resource>` | Resource returned by multiple cases | `User` |
+| `<Model>` | Domain model. Create only missing models. | `User` |
+
+Derive `<Feature>ProviderProtocol`, `<API>Setup`, `<API>Provider`,
+`<Case>RequestDTO`, `<Case>ResponseDTO`, `<Feature>ProviderSpy` and
+`<Module>ServiceProviderSpy` from these names. Share `<Resource>ResponseDTO`
+when several cases return the same resource. The Setup argument label drops
+`DTO` and starts lowercase (`createUserRequest: CreateUserRequestDTO`).
+Use `<case>_<outcome>.json`, for example `getUser_success.json`.
+
+The service spy takes `init(<feature>Provider:)` and has one `.<feature>(...)`
+case per provider. Derive test names from the case, endpoint, credential and
+Domain method as specified in [Tests](#tests).
 
 | Layer | Consumer-owned types | Responsibility |
 | --- | --- | --- |
-| Domain | `User`, `NewUser`, `UserProviderProtocol` | Feature-facing output, input and capabilities |
-| Data | `CreateUserDTO` | Encode the request's transport shape |
-| Data | `UserResponse` and its `.domain` mapper | Decode transport data and produce a Domain value |
-| Data | `UserAPISetup` | Build endpoint requests |
-| Data | `UserAPIProvider` | Convert inputs, call the injected session, decode and map outputs |
-| Tests | Fixtures, setup extension, provider tests and optional spies | Verify the real integration and selected higher-level behavior |
-
-The example's Domain contract is:
+| Domain | `User`, `NewUser`, `UserProviderProtocol` | Feature values and capabilities |
+| Data | `CreateUserRequestDTO` | Encode the input for the wire |
+| Data | `UserResponseDTO` | Decode the shared resource and map it with `.domain` |
+| Data | `UserAPISetup` | Build both requests for the service |
+| Data | `UserAPIProvider` | Convert inputs, execute, decode and map |
+| Composition | `UserExampleConfiguration`, `UserExampleModule` | Construct and supply the provider |
+| Tests | Provider tests, Setup extension, fixtures, feature spy and service spy | Check requests, mapping, invocations and injected errors |
 
 ```swift
-public protocol UserProviderProtocol {
+import Foundation
+
+protocol UserProviderProtocol: Sendable {
+
     func getUser(id: Int) async throws -> User
-    func createUser(_ user: NewUser) async throws -> User
+
+    func createUser(_ newUser: NewUser) async throws -> User
+
 }
 ```
 
-`User` contains `id: Int` and `name: String`; `NewUser` contains `name: String`. Domain imports neither the SDK nor Data. Both inputs and outputs crossing this boundary use Domain types; `CreateUserDTO` and `UserResponse` stay in Data. The provider conforms to the Domain protocol, and presentation code depends on that protocol.
+Domain imports only Foundation. Use untyped `async throws` with Domain values
+or primitives on both sides. Omit an access modifier unless the host must
+expose the protocol. Keep transport types, mapping and the SDK out of Domain.
 
-The `*Setup`, `*Provider`, `*DTO`, `*Response`, `*Protocol` suffixes and `.domain` property are integration conventions, not compiler requirements imposed by the SDK. Follow established equivalent host conventions. Swift conformance requires the exact public members of the SDK protocols. The example's DTO and setup are internal; expose only what consumers actually need.
-
-If a new layout is needed, use `Domain/Models`, `Domain/Providers` and `Data/APIs/UserAPI` with setup, provider, DTO and response files. Put fixtures and test support in the test target. Separate modules are useful when the host already uses them; new modules are not mandatory.
+Use the host's indentation, line length, file headers and lint rules. Report
+any lint conflict and keep the pattern's folders, names and test shape.
+When sources use access-level imports, write `internal import iOSCleanNetwork`
+in sources. Use plain imports and `@testable import <Module>` in tests.
+Reuse header and API version constants in sources only, existing Domain models,
+dynamic base URL resolution and the composition root when wiring. Do not copy
+the host's network folder layout, networking type names, test framework or HTTP
+client.
 
 ## Construct requests with ApiSetupProtocol
 
-Every conforming setup supplies all six properties; there is no SDK request builder or default implementation:
+Declare one `enum <API>Setup` per backend service. Give each endpoint one case
+taking `baseURL: URL`, credentials as primitives (`String` or `String?` with
+the project's labels), path parameters and, for a body, the request DTO, in
+that order. Put conformance in a separate `extension <API>Setup: ApiSetupProtocol`.
+Implement these six members in the order shown. The SDK supplies no builder.
 
 | Property | Required type and accessor | Meaning |
 | --- | --- | --- |
 | `request` | `URLRequest { get throws }` | Fully constructed request |
 | `path` | `String { get }` | Endpoint path used by the setup's own builder |
 | `method` | `HttpMethod { get }` | Supported HTTP method |
-| `headers` | `[String: String] { get throws }` | Header values; access with `try` when needed |
-| `body` | `Data? { get }` | Already encoded optional request body; this getter cannot throw |
+| `headers` | `[String: String] { get throws }` | Header values. Access with `try` when needed |
+| `body` | `Data? { get }` | Already encoded optional request body. This getter cannot throw |
 | `queryItems` | `[URLQueryItem] { get }` | Parameters incorporated by the setup's own builder |
 
-`HttpMethod` has exactly `.get`, `.post`, `.put` and `.patch`, with their uppercase raw values. SDK 1.0.4 has no `.delete` or `.head`. If the requested API needs another method, surface this compatibility requirement and agree on an explicit approach; do not generate nonexistent enum cases or silently substitute a method.
+`HttpMethod` has exactly `.get`, `.post`, `.put` and `.patch`, with their uppercase raw values. This API has no `.delete` or `.head`. If the requested API needs another method, surface this compatibility requirement and agree on an explicit approach. Do not generate nonexistent enum cases or silently substitute a method.
 
-Use [UserAPISetup.swift](../assets/UserExample/Sources/UserExample/Data/APIs/UserAPI/UserAPISetup.swift) for the complete request builder. It defines `getUser(baseURL:id:)` and `createUser(baseURL:body:)`, with the POST case receiving encoded `Data`.
+Copy `request` from [UserAPISetup.swift](../assets/UserExample/Sources/UserExample/Data/APIs/UserAPI/UserAPISetup.swift).
+Change only the switch extracting `baseURL` to cover the service's cases.
 
-- Build URLs using `URL`/`URLComponents` and `URLQueryItem`. Define how the endpoint path combines with any base URL path prefix; do not interpolate unescaped user input into a URL string.
-- Incorporate `queryItems` into the final URL. Merely declaring the property does nothing. Return `[]` when an endpoint has no query parameters. Preserve or replace base URL query items deliberately according to the API contract.
-- Set `httpMethod = method.rawValue`, apply `try headers`, and set `httpBody = body`. Use `nil` for absent bodies. Add `Content-Type: application/json` for a JSON payload and authentication headers only when required.
-- Validate request construction and propagate meaningful errors, such as `ApiErrors.invalidUrl`. Do not force-unwrap untrusted URLs or hide an encoding error with `try?`.
-- Encode a DTO with `try JSONEncoder().encode(...)` before creating a setup, as the example provider does. A nonthrowing `body` getter must not turn a failed encoding operation into an unintended bodyless request.
+- `path` has no leading slash. Append it to the base URL, including any base
+  path prefix. Let `URLComponents` construct the URL. Throw `ApiErrors.invalidUrl`
+  if construction fails. Set `httpMethod` from `method.rawValue`.
+- `headers` uses `get throws`. Apply each field from `try headers` with
+  `setValue(_:forHTTPHeaderField:)`. Include an optional header only when
+  its value is present. For example, a case carrying a session token can use
+  this branch.
 
-For documented query parameters, create items such as `URLQueryItem(name: "name", value: requestedName)` instead of joining `"?name="` with raw input. Query DTOs may belong in Data when useful; do not add fields that the supplied endpoint contract does not define.
+```swift
+case let .getItem(_, apiKey, sessionToken, _):
+    var headers = [
+        "Authorization": "Bearer \(apiKey)"
+    ]
+
+    if let sessionToken {
+        headers["X-Session-Token"] = sessionToken
+    }
+
+    return headers
+```
+
+- `body` creates a `JSONEncoder` and returns `try? jsonEncoder.encode(createUserRequest)`
+  for the POST case. The getter cannot throw. The example's simple string
+  DTO encodes without failure. An encoding error would produce `nil`, so the
+  request test must assert the payload. Bodyless cases return `nil` and
+  require no request DTO. Assign `body` to `httpBody`.
+- Build documented query parameters as `URLQueryItem` values, including any
+  required base query in `queryItems`. The builder replaces the URL's query
+  with that list, using `nil` for an empty list. Return `[]` when there are none.
+
+## Request and response DTOs
+
+Nest each DTO in `extension <API>Setup` in its own file. Requests conform to
+`Encodable` and responses to `Decodable`. See
+[CreateUserRequestDTO.swift](../assets/UserExample/Sources/UserExample/Data/APIs/UserAPI/RequestsDTOs/CreateUserRequestDTO.swift)
+and [UserResponseDTO.swift](../assets/UserExample/Sources/UserExample/Data/APIs/UserAPI/ResponsesDTOs/UserResponseDTO.swift).
+When any property name differs from its JSON key, declare explicit `CodingKeys`
+listing every property of that type. Never configure a key strategy on either
+the encoder or decoder.
+
+For nested JSON objects at any depth, declare every helper directly inside
+the outer request or response DTO. Give them a `DTO` suffix, as siblings in
+that file. Never put them in their own files, nest them inside one another or
+use a project type as a DTO property, even if it is already `Decodable`.
+
+Only a Domain model input gets `init(domain:)` under `// MARK: - Helping Structures`.
+Use the memberwise initializer for primitives. Put `var domain` under
+`// MARK: - Domain Mapper`. When mapping can fail, use a throwing getter
+and declare `enum MappingError: Error, Equatable` in the same extension.
+Put private helpers such as a nested DTO's mapper last in a `private extension`
+under `// MARK: - Helping Structures`. Here the Item contract requires a
+nonempty display name.
+
+```swift
+import Foundation
+
+extension ItemAPISetup {
+
+    struct ItemResponseDTO: Decodable {
+
+        let id: Int
+        let displayName: String
+        let price: PriceDTO
+
+        enum CodingKeys: String, CodingKey {
+            case id
+            case displayName = "display_name"
+            case price
+        }
+
+        struct PriceDTO: Decodable {
+
+            let amountInCents: Int
+            let currencyCode: String
+
+            enum CodingKeys: String, CodingKey {
+                case amountInCents = "amount_in_cents"
+                case currencyCode = "currency_code"
+            }
+
+        }
+
+    }
+
+}
+
+// MARK: - Domain Mapper
+
+extension ItemAPISetup.ItemResponseDTO {
+
+    enum MappingError: Error, Equatable {
+        case emptyDisplayName
+    }
+
+    var domain: Item {
+        get throws {
+            guard !displayName.isEmpty else {
+                throw MappingError.emptyDisplayName
+            }
+
+            return Item(
+                id: id,
+                name: displayName,
+                price: price.domain
+            )
+        }
+    }
+
+}
+
+// MARK: - Helping Structures
+
+private extension ItemAPISetup.ItemResponseDTO.PriceDTO {
+
+    var domain: Price {
+        Price(
+            amountInCents: amountInCents,
+            currencyCode: currencyCode
+        )
+    }
+
+}
+```
+
+Finish the provider method with `return try responseDTO.domain` in this case.
 
 ## Execute, decode and map in the provider
 
-`NetworkSessionProtocol` is a class-bound, `Sendable` protocol. It requires **both** async throwing methods:
+`NetworkSessionProtocol` is a class-bound, `Sendable` protocol. Every session implements both of these async throwing methods.
 
 ```swift
 func data(for apiRequestSetup: ApiSetupProtocol) async throws -> (Data, URLResponse)
@@ -77,21 +276,44 @@ func dataWithUnauthorizedRefreshRetry(
 ) async throws -> (Data, URLResponse)
 ```
 
-Inject `any NetworkSessionProtocol`; the example defaults to `URLSession.shared`. This allows the same concrete provider to use a real session, a fixture session or a purpose-built test session. A custom conforming class must implement both methods and meet `Sendable` requirements. Protect mutable shared state appropriately; do not add unchecked sendability simply to silence the compiler.
+Use `final class <API>Provider: <Feature>ProviderProtocol`. Store dependencies
+in `private let` properties. The initializer takes the base URL (or runtime
+resolver) first, then the credentials with the Setup's primitive types and
+labels, `session: any NetworkSessionProtocol` without a default and
+`jsonDecoder: JSONDecoder = JSONDecoder()`. Pass credential values individually,
+never the project object holding them.
 
-In [UserAPIProvider.swift](../assets/UserExample/Sources/UserExample/Data/APIs/UserAPI/UserAPIProvider.swift), `createUser(_:)` converts `NewUser` to `CreateUserDTO`, encodes it with `try`, builds the setup, calls `try await session.data(for: setup)`, decodes `UserResponse`, then returns `.domain`. `getUser(id:)` uses the same decode/map path without a request DTO.
+Follow this sequence and variable names from
+[UserAPIProvider.swift](../assets/UserExample/Sources/UserExample/Data/APIs/UserAPI/UserAPIProvider.swift).
 
-`ApiProvider` is an optional SDK protocol with read-only `baseURL: URL` and `session: NetworkSessionProtocol` requirements. It supplies no concrete provider, factory, initializer, request construction, decoding or mapping. A provider can conform when useful, but conformance is not required to use an injected session or implement a Domain protocol.
+```swift
+let requestDTO = UserAPISetup.CreateUserRequestDTO(domain: newUser)
+let apiEndpointSetup = UserAPISetup.createUser(
+    baseURL: baseURL,
+    apiKey: apiKey,
+    createUserRequest: requestDTO
+)
+let (responseData, _) = try await session.data(for: apiEndpointSetup)
+let responseDTO = try jsonDecoder.decode(UserAPISetup.UserResponseDTO.self, from: responseData)
+return responseDTO.domain
+```
 
-Use `Decodable` response models with field types and optionality supported by the API evidence. Configure `JSONDecoder` explicitly when the API requires key, date or other decoding strategies; avoid assuming an SDK-wide decoder configuration. Keep a matching fixture and test for those choices. Do not swallow `DecodingError` or convert every failure into `ApiErrors.decodeError` without a deliberate host error policy.
+For primitive inputs use the memberwise initializer. Omit `requestDTO` for
+bodyless calls. Configure the injected decoder only for date or data formats
+the API requires. Express JSON names in `CodingKeys`. Map every element for a
+collection and use `try` for a throwing mapper. Follow the documented contract
+for empty or differently shaped successes. Propagate errors without translation,
+logging or provider retries.
 
-Keep the mapper in Data as an extension of `UserResponse`. The example's mapping is direct. If a Domain invariant requires validation, give the `.domain` computed property a throwing getter; the provider must then use `try response.domain` and propagate or deliberately translate the mapping error. For collections, map every response to Domain, for example `try responses.map { try $0.domain }` when mapping throws. No transport response or request DTO should leak through the Domain protocol.
-
-Handle empty or differently shaped successful responses according to the endpoint contract. A successful status does not imply that every endpoint returns a JSON object of the same type.
+Use `URLSession` in production and `MockedURLSession` in tests. Never implement
+a custom session for this pattern or layer one over a host HTTP client.
+Keep `@unchecked Sendable` on the test doubles only. The SDK's `ApiProvider`
+protocol exposes read-only `baseURL: URL` and `session: NetworkSessionProtocol`.
+It supplies no implementation and the pattern does not adopt it.
 
 ## What the real URLSession adapter validates
 
-The SDK's `URLSession` conformance evaluates `try setup.request`, performs the request and validates the resulting HTTP response. It returns data for status codes `200..<300` and otherwise applies this mapping:
+The SDK's `URLSession` conformance evaluates `try setup.request`, performs the request and validates the resulting HTTP response. It returns data for status codes `200..<300` and maps all other responses to errors as shown below.
 
 | Response | Error |
 | --- | --- |
@@ -103,85 +325,337 @@ The SDK's `URLSession` conformance evaluates `try setup.request`, performs the r
 | 500..<600 | `ApiErrors.serverError` |
 | Other non-2xx status | `ApiErrors.undefined` |
 
-Transport and request-construction errors propagate; the adapter does not convert all network errors to the similarly named `ApiErrors` cases. It does not decode response JSON. Other `NetworkSessionProtocol` implementations determine their own behavior: conformance alone does not install this HTTP validator.
+The adapter discards the body on failure. In particular **408, 409, 413, 422
+and 429** all reach the caller as `ApiErrors.undefined`. Even distinct 5xx
+statuses collapse into one error. Account for lost distinctions in the
+[migration comparison and wiring decision](#migrating-an-endpoint-the-host-already-calls).
+Transport and request-construction errors propagate. The adapter does not
+decode JSON or convert every network error into `ApiErrors`. Protocol
+conformance alone does not install this validator.
 
 ## Optional authentication and one retry
 
 Only add authentication scaffolding when the endpoint requires it. The application supplies an `ApisGatewayProtocol` class implementing `apisAccessToken(policy:) async throws -> String`. It owns fetching, refreshing, storing and caching the API access token, including concurrent refresh coordination. The SDK supplies neither a token service nor a cache implementation.
 
-`AccessTokenPolicy.useCache(minTTL:)` expresses a requested minimum remaining lifetime; `.forceRefresh` requests a fresh token. `.default` is `.useCache(minTTL: 180)` — **three minutes**. The convenience call `apisAccessToken()` passes `.default`; honoring the policy is the gateway's responsibility.
+`AccessTokenPolicy.useCache(minTTL:)` expresses a requested minimum remaining lifetime. `.forceRefresh` requests a fresh token. `.default` is `.useCache(minTTL: 180)` — **three minutes**. The convenience call `apisAccessToken()` passes `.default`. Honoring the policy is the gateway's responsibility.
 
-The SDK's `dataWithUnauthorizedRefreshRetry(apiAccessProvider:buildEndpoint:)` implementations:
+Both SDK implementations of `dataWithUnauthorizedRefreshRetry(apiAccessProvider:buildEndpoint:)` follow these steps.
 
 1. Obtain a token with the default policy and pass it into `buildEndpoint`.
 2. Execute the resulting setup.
 3. On `ApiErrors.unauthorized` from that initial attempt, obtain a token with `.forceRefresh`, rebuild the endpoint with the new token and execute once more.
-4. Propagate errors from the second attempt; there is no third attempt or general retry/backoff mechanism.
+4. Propagate errors from the second attempt. There is no third attempt or general retry/backoff mechanism.
 
-The initial `do` block includes token acquisition, so an initial `ApiErrors.unauthorized` thrown by the gateway also enters this refresh path. Other errors propagate immediately. The closure is nonthrowing; perform throwing payload preparation before passing it. Read the closure's token argument when building headers so the retry cannot reuse a captured stale token. Do not add this helper to an unauthenticated endpoint merely to match an example.
+The initial `do` block includes token acquisition, so an initial `ApiErrors.unauthorized` thrown by the gateway also enters this refresh path. Other errors propagate immediately. The closure is nonthrowing. Perform throwing payload preparation before passing it. Read the closure's token argument when building headers so the retry cannot reuse a captured stale token. Do not add this helper to an unauthenticated endpoint merely to match an example.
 
-## Fixture-based provider tests
+## Composition
 
-Use Swift Testing (`import Testing`, `@Test`, `#expect`, `#require`) for new tests following this guide. Keep Given/When/Then clear, and prefer `expected`/`actual` for value comparisons. Match any established host testing conventions when adapting an existing suite.
+Always wire a new integration. Use
+[the configuration](../assets/UserExample/Sources/UserExample/Composition/UserExampleConfiguration.swift)
+and [the module](../assets/UserExample/Sources/UserExample/Composition/UserExampleModule.swift)
+as the pattern. `<Module>Module.create(configuration:session:)` builds the
+providers with `session: any NetworkSessionProtocol = URLSession.shared`.
+Only this composition default names `URLSession.shared`. Supply the resulting
+Domain protocols to consumers. When a type outside the network folder already
+constructs dependencies at module startup, build the provider there under the
+same rule. Do not add a second root. Only a migration that keeps its current
+callers on the old path omits wiring.
 
-Inject `MockedURLSession()` into the **real** `UserAPIProvider`. This preserves production DTO encoding, decoding and Domain mapping. A separate fake provider does not test that integration. Presentation or other higher-level tests may use a Domain stub when they are testing their own behavior.
+## Tests
 
-The setup must also conform to `URLSessionSetupProtocol` with:
+Use XCTest for every integration, including projects with other test frameworks.
+Under `<TestRoot>/Data/Providers/`, create the service spy and one directory
+per API containing the provider tests, the test-only Setup extension, the
+feature spy and `Jsons/<case>_<outcome>.json`. Use plain `import XCTest` and
+`import iOSCleanNetworkTesting` where needed and `@testable import <Module>`.
+The test target does not need a direct runtime import for this pattern.
 
-- `jsonFileName: String`: the fixture resource name **without** `.json`, chosen for each setup case.
-- `jsonBundle: Bundle`: the bundle actually containing that fixture.
+### Provider tests
 
-Keep the conformance in the test target when fixtures are only for tests. See [UserAPISetup+Fixtures.swift](../assets/UserExample/Tests/UserExampleTests/Support/UserAPISetup+Fixtures.swift). Use `@testable import UserData` for the example's internal setup. The test target processes `Resources` in [Package.swift](../assets/UserExample/Package.swift), allowing its extension to return `.module`. `Bundle.module` exists only in a SwiftPM target with resources; it is not an app-wide lookup.
+Use one `<API>ProviderTests: XCTestCase`. In `setUpWithError` call
+`try super.setUpWithError()`, establish the base URL in the same way the
+provider receives it, create the real provider with `MockedURLSession()` and
+wrap it in `<Module>ServiceProviderSpy`. Clear test state in `tearDown` and
+call `super.tearDown()`. Use `// Given`, `// When` and `// Then`, combining
+the last two as `// When / Then` for the error test.
 
-When adding this conformance from a separate test module using `@testable import`, declare both `jsonFileName` and `jsonBundle` as `public`, following the example. The compiler requires these witnesses to satisfy the public protocol even though the setup is internal to the production module. Leaving them at their default access level prevents the test target from compiling; the setup itself does not need to become public.
+| Count | Test name | Required check |
+| --- | --- | --- |
+| One per Setup case | `test_<case>Setup_builds<Endpoint>EndpointWith<Credential>Authorization` | Evaluate `try setup.request` with values present. Assert absolute URL including query, method, every header and body, including absence where applicable. |
+| One per distinct optional value controlling a header, query item or field | `test_<case>Setup_omits<Element>Without<Value>` | Use the first case carrying it. Omit the value and assert the element is absent. |
+| One per protocol method | `test_<method>_returns…FromFixture` | Call through the service spy. Compare the complete Domain value and call `assertExpectedInvocations`. |
+| One total, for the first protocol method | `test_<method>_throwsInjectedError` | Queue a failure, fail on success and check the invocation when it throws. |
 
-For an Xcode test bundle, a marker class declared in that test target can locate its resources with `Bundle(for: FixtureBundleMarker.self)`. Ensure the JSON files have the correct target membership. `URLSessionSetupProtocol` defaults `jsonBundle` to `.main`; use that only when the fixtures really are in the main bundle. A file present in the source tree is not automatically a bundled test resource.
+Derive `<Endpoint>` from the path (`users/{id}` gives `User`, `users` gives
+`Users`) and `<Credential>` from the authorization credential (`APIKey`).
+Drop `With<Credential>Authorization` when there is no credential. Use literal
+strings for the expected URL, method, header names and values. Sharing the
+Setup's constants could let an incorrect value pass both sides of the test.
 
-`MockedURLSession` casts the setup to `URLSessionSetupProtocol`, reads the selected JSON and returns its bytes with a placeholder `HTTPURLResponse()`. Missing conformance throws `MockedURLSession.Errors.invalidMockedRequestSetup`; missing resources throw `JSONReader.Errors.fileNameNotFound` (file-read errors also propagate).
+For a token carried by both cases, add the absence test only for `getItem`.
 
-It **does not** evaluate `setup.request`, validate URLs/headers/bodies, perform HTTP status validation, simulate a 401 response, or make a live HTTP call. A fixture containing an error-shaped JSON object does not become an HTTP error. Its retry method mirrors the SDK's retry structure, but fixture loading itself does not produce a status-derived unauthorized error; a gateway error can still trigger that path.
+```swift
+func test_getItemSetup_omitsSessionTokenWithoutSession() throws {
+    // Given
+    let getItemSetup = ItemAPISetup.getItem(
+        baseURL: itemBaseURL,
+        apiKey: "example_api_key",
+        sessionToken: nil,
+        id: 7
+    )
 
-Separate the checks accordingly:
+    // When
+    let urlRequest = try getItemSetup.request
+
+    // Then
+    XCTAssertEqual(urlRequest.value(forHTTPHeaderField: "Authorization"), "Bearer example_api_key")
+    XCTAssertNil(urlRequest.value(forHTTPHeaderField: "X-Session-Token"))
+}
+```
+
+Assert `nil` for a bodyless request. Compare exact bytes for a single-property
+request DTO, as in the User example. For multiple properties compare the
+dictionary using `JSONSerialization` because `JSONEncoder` does not guarantee
+object key order.
+
+```swift
+func test_createItemSetup_buildsItemsEndpointWithAPIKeyAuthorization() throws {
+    // Given
+    let createItemSetup = ItemAPISetup.createItem(
+        baseURL: itemBaseURL,
+        apiKey: "example_api_key",
+        sessionToken: "example_session_token",
+        createItemRequest: ItemAPISetup.CreateItemRequestDTO(domain: sampleNewItem)
+    )
+
+    // When
+    let urlRequest = try createItemSetup.request
+
+    // Then
+    XCTAssertEqual(urlRequest.url?.absoluteString, "https://api.example.com/items")
+    XCTAssertEqual(urlRequest.httpMethod, "POST")
+    XCTAssertEqual(urlRequest.value(forHTTPHeaderField: "Authorization"), "Bearer example_api_key")
+    XCTAssertEqual(urlRequest.value(forHTTPHeaderField: "X-Session-Token"), "example_session_token")
+    XCTAssertEqual(urlRequest.value(forHTTPHeaderField: "Content-Type"), "application/json")
+
+    let bodyData = try XCTUnwrap(urlRequest.httpBody)
+    let bodyObject = try JSONSerialization.jsonObject(with: bodyData) as? NSDictionary
+    let expectedBodyObject: NSDictionary = [
+        "display_name": "Desk Lamp",
+        "price_in_cents": 1200
+    ]
+    XCTAssertEqual(bodyObject, expectedBodyObject)
+}
+```
+
+### Fixtures and manifest
+
+Add `extension <API>Setup: URLSessionSetupProtocol` only in the test target.
+See [UserAPISetup+Json.swift](../assets/UserExample/Tests/UserExampleTests/Data/Providers/UserAPI/UserAPISetup+Json.swift).
+Declare both witnesses `public` for the public protocol in the separate test
+module. Keep the production Setup internal. `jsonFileName: String` selects
+one fixture per case without the `.json` extension. Override `jsonBundle: Bundle`
+because the protocol defaults to `.main`.
+
+In `Package.swift` add only the dependency (`.package(url: "https://github.com/alegelos/iOSCleanNetwork", from: "1.0.4")`,
+or the requested local path), the runtime product `iOSCleanNetwork` on the
+source target, `iOSCleanNetworkTesting` on the unit-test target, and resources
+when case 1 applies. Both products use `package: "iOSCleanNetwork"`. Do not copy
+the example's `IOS_CLEAN_NETWORK_PATH` switch, change tools version, platforms
+or Swift settings, or add targets to separate the layers.
+
+Choose the bundle in this order.
+
+1. **SwiftPM test target with resources or a newly created test target.**
+   Add `.process("Data/Providers/<API>/Jsons")` to the existing resources
+   list, preserving other entries, or declare
+   `resources: [.process("Data/Providers/<API>/Jsons")]`. Return `.module`.
+2. **Existing SwiftPM test target without resources.** Before adding resources,
+   search its tests for `Bundle.module`. Today that name can resolve to the
+   production bundle exposed by `@testable import`. SwiftPM would generate a
+   test bundle accessor shadowing it. If any test uses that name or the project
+   documents that this target cannot declare resources, add neither `resources`
+   nor `exclude`. Load the adjacent `Jsons` directory via `#filePath` as below.
+   This requires the source fixtures to be present at test time. SwiftPM can
+   warn about unhandled JSON files in this case. Report the warning and keep
+   the bundle lookup intact. If neither condition applies, use case 1.
+3. **Xcode test bundle without a SwiftPM manifest.** Give the JSON files
+   test-target membership and include them in Copy Bundle Resources.
+   Declare `private final class FixtureBundleMarker: NSObject {}` in
+   `<API>Setup+Json.swift` and return `Bundle(for: FixtureBundleMarker.self)`.
+
+For case 2, fail explicitly if the fixture directory is missing.
+
+```swift
+extension ItemAPISetup: URLSessionSetupProtocol {
+
+    public var jsonFileName: String {
+        switch self {
+        case .getItem:
+            return "getItem_success"
+        case .createItem:
+            return "createItem_success"
+        }
+    }
+
+    // `#filePath` instead of `.module`: this test target cannot declare resources.
+    public var jsonBundle: Bundle {
+        let jsonsDirectoryURL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .appendingPathComponent("Jsons")
+
+        guard let jsonsBundle = Bundle(url: jsonsDirectoryURL) else {
+            fatalError("Item API fixtures missing at \(jsonsDirectoryURL.path)")
+        }
+
+        return jsonsBundle
+    }
+}
+```
+
+### What fixtures prove
+
+`MockedURLSession` casts the setup to `URLSessionSetupProtocol`, reads the selected JSON and returns its bytes with a placeholder `HTTPURLResponse()`. Missing conformance throws `MockedURLSession.Errors.invalidMockedRequestSetup`. Missing resources throw `JSONReader.Errors.fileNameNotFound` (file-read errors also propagate).
+
+It **does not** evaluate `setup.request`, validate URLs/headers/bodies, perform HTTP status validation, simulate a 401 response, or make a live HTTP call. A fixture containing an error-shaped JSON object does not become an HTTP error. Its retry method mirrors the SDK's retry structure, but fixture loading itself does not produce a status-derived unauthorized error. A gateway error can still trigger that path.
 
 | Check | Technique | Example or boundary |
 | --- | --- | --- |
-| Decode and map fixture responses through the real provider | Inject `MockedURLSession`; assert Domain values | [UserAPIProviderTests.swift](../assets/UserExample/Tests/UserExampleTests/UserAPIProviderTests.swift) |
-| Request construction | Evaluate `try setup.request`; assert URL/path, query items, method, headers and decoded body | [UserAPISetupTests.swift](../assets/UserExample/Tests/UserExampleTests/UserAPISetupTests.swift) |
-| Decode, mapping and transport failures | Inject deterministic data/errors into the real provider; assert exact relevant behavior | Purpose-built session or focused mapper tests, according to the contract |
-| Actual HTTP validation and unauthorized retry | Exercise the SDK's real `URLSession` adapter with a controlled local transport such as `URLProtocol` on supported platforms | Inspect statuses, token policies, attempt counts and rebuilt authorization headers; fixtures alone cannot prove these behaviors |
+| Fixture decoding and mapping | Inject `MockedURLSession` into the real provider and assert Domain values and calls | [UserAPIProviderTests.swift](../assets/UserExample/Tests/UserExampleTests/Data/Providers/UserAPI/UserAPIProviderTests.swift) |
+| Request construction | Evaluate `try setup.request`. Check URL, query, method, headers and body (nil, exact bytes or a dictionary as above). | [UserAPIProviderTests.swift](../assets/UserExample/Tests/UserExampleTests/Data/Providers/UserAPI/UserAPIProviderTests.swift) |
+| Malformed responses, mapping failures or transport errors | Only on explicit request, test decoding or mapping with controlled inputs or exercise a controlled transport. | A spy failure occurs before forwarding and cannot establish decoder or adapter behavior. |
+| HTTP validation and retry | Only on explicit request, use the real `URLSession` adapter with a controlled local `URLProtocol` where supported. | Check status, token policy, attempts and rebuilt authorization. Fixtures cannot prove these. |
 
-For request body assertions, decode the JSON or compare its structure instead of relying on JSON object key order. Cover required/optional fields, relevant malformed responses and request edge cases. For retry tests, check initial success, one unauthorized then success, repeated unauthorized propagation, non-unauthorized propagation and refresh failure when those paths are used. Keep real external network calls out of deterministic unit tests.
+These are all the tests to add by default. Do not add separate Setup or spy
+tests, custom sessions, live calls, or other test files. If explicitly asked
+to test retry, cover initial success, one unauthorized then success, repeated
+unauthorized, other errors and refresh failure.
 
-## Provider spies and optional aggregation
+## Provider spy and service spy
 
-`ProviderSpyProtocol` is a Swift Testing helper for consumer-written spies. The SDK does not generate a concrete spy. See [UserProviderSpy.swift](../assets/UserExample/Tests/UserExampleTests/Support/UserProviderSpy.swift) and [UserProviderSpyTests.swift](../assets/UserExample/Tests/UserExampleTests/UserProviderSpyTests.swift).
+Always create both test doubles, even for one provider. Use `@unchecked Sendable`
+on both and isolate mutable state to one test with serialized calls. The SDK
+does not synchronize counters or queues. Never use this annotation in
+production to bypass a concurrency error.
 
-A spy conforms to the Domain protocol and `ProviderSpyProtocol`, defines `MethodKey: Hashable & CaseIterable`, and stores:
+[UserProviderSpy.swift](../assets/UserExample/Tests/UserExampleTests/Data/Providers/UserAPI/UserProviderSpy.swift)
+implements `final class UserProviderSpy: UserProviderProtocol, @unchecked Sendable, ProviderSpyProtocol`.
+Define `MethodKey: Hashable, CaseIterable` with one case per method. Preserve
+the public spelling `failingMethos`.
 
 ```swift
 var invocationsCount: [MethodKey: Int] = [:]
-var failingMethos: [(method: MethodKey, error: Error)] = []
+var failingMethos: [(method: MethodKey, error: any Error)] = []
 ```
 
-The public member really is spelled `failingMethos`; preserve that spelling. For each method, call `increment(...)`, then `try validateFailingMethods(method: ...)`, then forward arguments to the wrapped provider. Failed calls are counted too. Wrap a real provider with an injected session when testing Data behavior; a wrapped Domain stub is appropriate for tests of a Presenter or other consumer.
+Each method calls `increment(...)`, then `try validateFailingMethods(method: ...)`,
+then forwards to the wrapped provider. A failed call still counts.
+`failingMethods(_:)` appends failures. Validation removes and throws the first
+matching failure in FIFO order per method, skipping entries for other methods.
+`resetInvocationsCount()` clears counts alone.
 
-- `failingMethods(_:)` appends failures. Validation removes and throws the **first matching** queued failure for the method being called. Ordering is FIFO per method; an earlier entry for another method does not block it.
-- `assertExpectedInvocations(_:)` checks supplied counts and asserts **zero** calls for every unlisted `MethodKey` case. It records Swift Testing issues and is nonthrowing; call it without `try`.
-- `resetInvocationsCount()` clears counts only. It does not clear `failingMethos`.
-- The helper does not synchronize mutable counters or queues. Keep each mutable spy isolated to its test's execution context; do not share it across parallel tests without appropriate isolation.
+[UserExampleServiceProviderSpy.swift](../assets/UserExample/Tests/UserExampleTests/Data/Providers/UserExampleServiceProviderSpy.swift)
+wraps the provider in its feature spy with `init(userProvider:)`. Provide
+`.<feature>(...)` cases for expected calls and failures, e.g. `.user(.getUser)`.
+Forward Domain methods and expose `resetAllCounters()`, `failingMethods` and
+`assertExpectedInvocations`. The SDK's nonthrowing `assertExpectedInvocations`
+records Swift Testing issues and expects zero for every unlisted method.
+The XCTest service spy instead reads `invocationsCount[methodKey, default: 0]`
+and uses `XCTAssertEqual` with the caller's file and line for each supplied
+expectation. Group all expectations for a provider in one argument, as in
+`service.assertExpectedInvocations(.user(.getUser, .createUser))`. The example
+keeps only the last group if the same provider appears twice. Include explicit
+zero counts when needed.
 
-When a higher-level service coordinates several providers, a consumer-owned aggregator may hold their spies and delegate reset, failure injection and invocation assertions. Preserve zero-call checks for omitted providers if the aggregate API promises them. Do not create an aggregator for the single-provider User example or add one where it makes tests harder to follow.
+If presentation code later needs tests, wrap a Domain stub in the same service
+spy. Do not add presentation tests during this integration.
+
+## Migrating an endpoint the host already calls
+
+1. Add the stack beside the existing network layer. Never edit, wrap, extend
+   or remove its files or have that layer delegate to the new provider.
+2. Use `URLSession` in production and `MockedURLSession` in tests. Do not write
+   a custom session, wrap the old client or implement a status validator.
+3. Match the current URL, dynamic routing, method, header names and values,
+   and JSON keys and values exactly. Reuse source constants. Do not add a
+   header such as `Accept` unless the current request sends it.
+4. For runtime routing inject the project's resolver first. It is the only
+   project networking type the provider takes. Resolve the URL on every call
+   in a private throwing `baseURL` getter. Throw `ApiErrors.invalidUrl` on
+   failure. Pass an empty path to a path-based resolver. Only Setup supplies
+   the endpoint path. In `setUpWithError` use the simplest test environment
+   (sandbox without routing options), resolve the same way and assert the
+   actual expected absolute URL as a literal in the request test.
+5. Return the existing Domain model. Create a fresh response DTO mirroring
+   every field and its optionality as decoded today, without extra wire
+   fields. Use nested DTOs, `CodingKeys` where needed and `.domain` even for
+   models already conforming to `Decodable`. Create a fresh request DTO for
+   every body even if a request type already exists.
+6. Keep the method name. Replace a request-object parameter with the named
+   primitives or Domain values it contains (`getItemDetails(request:)` becomes
+   `getItemDetails(id:)`).
+7. Use exactly the new-integration tests below. Do not add parity tests.
+8. Always compare how current callers handle failures with the guide's HTTP
+   status table, including their retry decisions and use of error bodies.
+9. Keep production callers on the old path for a proof of concept, without
+   an explicit replacement request, or whenever callers need an error body
+   or a status the adapter loses (including 408, 409, 413, 422 and 429, all
+   `ApiErrors.undefined`). Switch callers only on explicit request and a
+   successful comparison.
+10. If production code does not construct the provider, it is unwired. Add
+    no `Composition` folder, leave the existing root alone and add a doc
+    comment on the provider describing its unwired state and the comparison
+    findings. Report the open wiring decision.
+11. Leave other manifests and project files for the same module untouched.
+    Do not register files in distribution projects or podspecs missing the
+    dependency. Report those gaps and any newer SDK toolchain requirement.
+
+For rule 4, append this helper to the provider file. Pass `baseURL: try baseURL`
+when constructing each Setup case.
+
+```swift
+// MARK: - Helping Structures
+
+private extension ItemAPIProvider {
+
+    // Read on every call: the project can change the gateway address at runtime.
+    var baseURL: URL {
+        get throws {
+            guard let baseURL = addressResolver.itemAPIURL(path: "") else {
+                throw ApiErrors.invalidUrl
+            }
+
+            return baseURL
+        }
+    }
+
+}
+```
 
 ## Verify the host integration
 
-Run the host project's required build, type/static checks and affected tests using its supported toolchain. Include the real provider path, request construction, resource discovery, decoding/mapping and relevant failure paths. Build the consuming targets so target membership, access control and package-product linkage are checked as well.
+Build the consuming targets and run required type, lint and static checks.
+Run the **entire host unit-test suite after any manifest edit**, including tests
+that read existing bundles. Otherwise run the affected tests. Use the project's
+Xcode scheme and an available iOS simulator for iOS-specific checks.
 
-For host tests on macOS 14+ with Swift 6.2+, run the following from this skill's `assets/UserExample` directory:
+For the sample on macOS 14+ with Swift 6.2+, run from `assets/UserExample`.
+The first command resolves the public dependency. To test a local SDK instead,
+set `SDK_ROOT` to its checkout and run the second command.
 
 ```sh
 swift test --triple "$(uname -m)-apple-macosx14.0"
+IOS_CLEAN_NETWORK_PATH="$SDK_ROOT" swift test --triple "$(uname -m)-apple-macosx14.0"
 ```
 
-The explicit host target provides the macOS availability needed by the SDK and testing toolchain. This checks shared code on the host; it is not an iOS simulator test or a platform support guarantee. The example resolves the public dependency by default. To verify a local SDK checkout, prefix the command with `IOS_CLEAN_NETWORK_PATH=/absolute/path/to/iOSCleanNetwork`. Choose a full Xcode toolchain per command with `DEVELOPER_DIR` if needed. For iOS validation, open the example's `Package.swift` in Xcode and test its `UserExample` scheme on an available simulator. No test requires a live endpoint.
+Expect five XCTest cases covering two requests, two fixture mappings and one
+injected failure. If Command Line Tools select an older deployment target for
+a dependency, prefix the command with
+`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` to use full Xcode.
+The host build checks shared code. To exercise iOS, test the `UserExample`
+scheme on an available simulator. No test needs a live endpoint.
 
-Report changed files, commands actually executed, results and any behavior left unvalidated. A fixture test passing does not establish that a live endpoint, HTTP status policy or authentication refresh works.
+Report files created or changed, commands actually run and their results,
+unverified behavior, any unwired provider and why, manifests missing the
+dependency, toolchain gaps and lint conflicts. Fixture success does not
+establish live behavior, status handling, authentication or server effects.

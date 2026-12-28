@@ -1,6 +1,6 @@
 {
   "name": "cleannetwork",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Integrate iOSCleanNetwork and AndroidCleanNetwork with domain mapping, fixtures and tests.",
   "author": {
     "name": "alegelos"

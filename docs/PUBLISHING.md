@@ -26,7 +26,7 @@ metadata includes the public policy links as `privacyPolicyURL` and
 `termsOfServiceURL`. Before submitting a release, confirm that both links open
 without authentication and contain the reviewed documents on `main`.
 
-The platform skills use Swift SDK 1.0.4 and Android SDK 1.0.1 as their baselines.
+The platform skills use Swift SDK 1.0.5 and Android SDK 1.0.1 as their baselines.
 A plugin update does not change a consumer's SwiftPM or Gradle dependencies.
 
 ## OpenAI

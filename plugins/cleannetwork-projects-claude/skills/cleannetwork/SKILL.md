@@ -13,24 +13,24 @@ add a SwiftPM or Gradle dependency to the consumer.
    from its package/build files and existing providers. A repository can contain
    both platforms; an unrelated build file elsewhere is not enough to choose.
    If the task does not establish a target platform, ask that one question.
-2. For Swift, read the bundled [iOS skill](../ioscleannetwork/SKILL.md), then its
-   relevant guide/example. For Kotlin/Android, read the bundled
-   [Android skill](../androidcleannetwork/SKILL.md). For a task that explicitly
-   spans both platforms, apply each guide to its own consumer. These relative
-   links resolve within the installed plugin; no SDK repository checkout is
-   needed just to read them.
-3. Keep the host's architecture, naming and dependency injection. Domain and Data
-   describe responsibilities: they can be folders/packages in one target/module
-   or separate targets/modules. Do not add modules merely to copy the example.
-   Presentation belongs to the host's feature: use its Presenter, ViewModel or
-   equivalent when the task needs it. An SDK without UI can expose Domain and
-   implement Data without adding a presentation layer. A UI SDK may already have
-   presentation; preserve it. Add only the layers and files the task needs.
-4. Follow the chosen guide's actual platform contracts. Domain inputs and outputs
-   remain independent of transport DTOs/responses. Preserve the consumer's
-   established use cases/repositories when present instead of adding a parallel
-   architecture. Request missing endpoint/authentication facts only when needed
-   to implement the requested behavior.
+2. For Swift, read the bundled [iOS skill](../ioscleannetwork/SKILL.md), its
+   entire integration guide and the complete example, including the manifest,
+   sources, fixtures and tests. For Kotlin/Android, read the bundled
+   [Android skill](../androidcleannetwork/SKILL.md). For requests spanning both
+   platforms, apply each guide to its own consumer. The links resolve inside
+   the installed plugin.
+3. For Swift, use the iOS skill's fixed folders, names and XCTest structure
+   inside the existing source and unit-test targets. Keep the existing modules.
+   Even if the project has its own networking layer, place the new folders
+   beside it and follow the iOS migration and wiring rules. For Kotlin/Android,
+   preserve the project's architecture, naming, dependency injection, use cases
+   and repositories. Domain and Data can be packages in one module or separate
+   modules according to that project's conventions.
+4. Keep Domain inputs and outputs independent of transport DTOs on both
+   platforms. Preserve existing presentation and use the project's Presenter,
+   ViewModel or equivalent when the task needs it. An SDK without UI needs no
+   presentation layer. Ask only for missing endpoint or authentication facts
+   that affect the requested behavior.
 
 For an installation/setup question, report the selected SDK, its resolved
 version (or that it is not installed), the guide selected and how it fits the
@@ -38,7 +38,7 @@ consumer. For an implementation request, continue with that skill and the
 requested code/tests; do not stop at a setup report. Do not rewrite consumer
 instruction files or install an SDK dependency solely because this skill loaded.
 
-The bundled baselines are iOS **1.0.4** and Android **1.0.1**. Compare them with the
+The bundled baselines are iOS **1.0.5** and Android **1.0.1**. Compare them with the
 consumer's actual dependency. The source releases, commits and file checksums
 are recorded in [the source lock](../../sources.lock.json). Plugin updates and
 SDK dependency updates are separate operations.

@@ -4,8 +4,9 @@
 
 Use the bundled skills to integrate iOSCleanNetwork or AndroidCleanNetwork in
 your app or SDK. The guides cover endpoint setup, request and response mapping,
-fictional fixtures, and tests. They preserve the project's existing targets or
-modules; presentation is optional for an SDK without UI.
+fictional fixtures, and tests. Swift integrations use the iOS guide's fixed
+folders, names and XCTest structure within existing targets. Kotlin integrations
+use the project's module layout. An SDK without UI needs no presentation layer.
 
 In Claude Code, invoke `/cleannetwork:cleannetwork` to select the right platform,
 or `/cleannetwork:ioscleannetwork` or `/cleannetwork:androidcleannetwork` directly.
@@ -16,7 +17,8 @@ Include your endpoint contract and representative JSON in the request.
 Install from the public marketplace:
 
 ```sh
-claude plugin install cleannetwork --marketplace alegelos/CleanNetworkPlugin
+claude plugin marketplace add alegelos/CleanNetworkPlugin
+claude plugin install cleannetwork@cleannetwork-tools --scope user
 ```
 
 For Codex, add `alegelos/CleanNetworkPlugin` with `codex plugin marketplace add`,
@@ -24,7 +26,7 @@ then install `cleannetwork@cleannetwork-tools` with `codex plugin add`.
 
 The plugin contains instructions, examples and tests. It does not install SDK
 dependencies, change your architecture or connect to external services. The
-SDK guide baselines are iOS 1.0.4 and Android 1.0.1; check your resolved SDK version
+SDK guide baselines are iOS 1.0.5 and Android 1.0.1; check your resolved SDK version
 before generating an integration.
 
 Installing the plugin loads its instructions and files. Running an example's

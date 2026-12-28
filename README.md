@@ -9,11 +9,11 @@ connect to a service.
 
 | Included skill | Purpose | SDK baseline |
 | --- | --- | --- |
-| `cleannetwork` | Identify the platform and fit the workflow to the consumer | Both |
-| `ioscleannetwork` | Swift endpoint integration, mapping and tests | 1.0.4 |
+| `cleannetwork` | Select the integration guide for the target platform | Both |
+| `ioscleannetwork` | Swift endpoint integration, mapping and tests | 1.0.5 |
 | `androidcleannetwork` | Kotlin/Android endpoint integration, mapping and tests | 1.0.1 |
 
-Plugin version **0.3.1** is independent of the two SDK versions. The platform
+Plugin version **0.4.0** is independent of the two SDK versions. The platform
 guides and examples are copied unchanged from pinned upstream Git commits.
 Both clients share these sources. The Claude account upload adapts a few example
 file paths to its upload limits, as described below.
@@ -45,8 +45,34 @@ claude plugin install cleannetwork@cleannetwork-tools --scope user
 
 Start a new session in the app or SDK that consumes CleanNetwork. Invoke
 `$cleannetwork:cleannetwork` in Codex or `/cleannetwork:cleannetwork` in Claude Code.
-The plugin selects the platform guide, inspects the resolved SDK version and
-adapts to your existing architecture.
+The plugin selects the platform guide and checks the resolved SDK version.
+For Swift, the iOS skill fixes the folders, names and XCTest structure within
+your existing targets, even if you already have a networking layer. For Kotlin,
+the integration follows your project's architecture and module layout.
+
+### Update an existing GitHub installation
+
+Refresh the marketplace, then update the installed plugin. Run the pair of
+commands for your client.
+
+**Codex**
+
+```sh
+codex plugin marketplace upgrade cleannetwork-tools
+codex plugin add cleannetwork@cleannetwork-tools
+```
+
+**Claude Code** (user scope)
+
+```sh
+claude plugin marketplace update cleannetwork-tools
+claude plugin update cleannetwork@cleannetwork-tools --scope user
+```
+
+Check for **0.4.0** with `codex plugin list` or `claude plugin list --json`.
+Start a new session and invoke `$cleannetwork:ioscleannetwork` in Codex or
+`/cleannetwork:ioscleannetwork` in Claude Code. The new Swift guide works
+with the 1.0.4 runtime. You can leave the app's dependency unchanged.
 
 Download versioned ZIPs from [GitHub Releases](https://github.com/alegelos/CleanNetworkPlugin/releases).
 GitHub distribution is separate from an official directory listing. Until a
@@ -56,7 +82,7 @@ or a release ZIP. [Directory submission details](docs/PUBLISHING.md).
 ## Install from the Claude application
 
 In Claude Desktop or on the web, open **Customize → Plugins** and use the custom
-plugin upload option. Select `cleannetwork-claude-0.3.1.zip` from `dist/`, keeping
+plugin upload option. Select `cleannetwork-claude-0.4.0.zip` from `dist/`, keeping
 it zipped. Use this upload archive, not the marketplace archive. Plugins added
 there belong to your Claude account. Claude Code **2.1.273+**, signed in with the
 same account, syncs them at startup; API-key sessions do not sync account plugins.
@@ -71,7 +97,7 @@ See [Claude Code's desktop installation instructions](https://code.claude.com/do
 
 ## Install locally in Claude Code
 
-Register this checkout or the extracted `cleannetwork-marketplace-0.3.1.zip`:
+Register this checkout or the extracted `cleannetwork-marketplace-0.4.0.zip`:
 
 ```sh
 claude plugin marketplace add /path/to/CleanNetworkPlugin
@@ -92,7 +118,8 @@ Invoke `/cleannetwork:cleannetwork`, `/cleannetwork:ioscleannetwork` or
 ```text
 /cleannetwork:cleannetwork Identify the SDK and resolved version in this app,
 then implement GET /users/{id} using the supplied API contract and JSON.
-Keep our existing target/module layout and add relevant tests.
+For Swift, use the iOS skill's folders, names and XCTest structure inside our
+existing targets. For Kotlin, keep our module layout and add relevant tests.
 ```
 
 Choose either the account upload or the local marketplace installation to avoid
@@ -111,7 +138,7 @@ codex plugin list --marketplace cleannetwork-tools --json
 ```
 
 Replace the path with this checkout, or the directory where you extracted
-`cleannetwork-marketplace-0.3.1.zip`. Keep the entire extracted marketplace,
+`cleannetwork-marketplace-0.4.0.zip`. Keep the entire extracted marketplace,
 including `.agents/` and `plugins/`, together and available at that path.
 
 Start a new Codex session in the **consumer app/SDK**. In Codex in the ChatGPT
@@ -134,14 +161,15 @@ Example request:
 ```text
 $cleannetwork:cleannetwork Identify the SDK in this app and its installed
 version, then implement GET /users/{id} using the supplied API contract and JSON.
-Keep our existing target/module layout and add relevant tests.
+For Swift, use the iOS skill's folders, names and XCTest structure inside our
+existing targets. For Kotlin, keep our module layout and add relevant tests.
 ```
 
 Provide the real endpoint contract and representative JSON. The bundled examples
-use fictional User/Item features and example.com URLs. Domain and Data can be
-folders in a single target/module or separate modules. Presenter/ViewModel is
-used when the requested feature needs presentation; an SDK without UI does not
-need a new presentation layer.
+use fictional User/Item features and example.com URLs. Swift uses Domain
+and Data folders in the owning target. Kotlin can use packages in one module
+or separate modules. Use a Presenter or ViewModel when the feature needs
+presentation. An SDK without UI needs no new presentation layer.
 
 Installing this plugin does not update SwiftPM/Gradle dependencies, change the
 consumer's architecture or grant GitHub access. The iOS and Android guides live
@@ -151,10 +179,10 @@ inside their skills and remain the technical source of truth.
 
 `python3 scripts/build_plugin.py` produces three archives in `dist/`:
 
-- `cleannetwork-0.3.1.zip`: the plugin root with both client manifests.
-- `cleannetwork-marketplace-0.3.1.zip`: a complete local marketplace for both
+- `cleannetwork-0.4.0.zip`: the plugin root with both client manifests.
+- `cleannetwork-marketplace-0.4.0.zip`: a complete local marketplace for both
   clients, including maintenance/verification scripts.
-- `cleannetwork-claude-0.3.1.zip`: a Claude account upload with only the Claude
+- `cleannetwork-claude-0.4.0.zip`: a Claude account upload with only the Claude
   manifest and paths adapted to the account upload limits.
 - `SHA256SUMS.txt`: checksums of all three archives.
 
@@ -171,12 +199,10 @@ These archives are published on GitHub Releases. The repository and its
 marketplace are publicly installable; this does not by itself create a listing
 in OpenAI's or Anthropic's public plugin directory.
 
-To update a local installation, replace the extracted marketplace with the new
+For GitHub installations, follow the [update instructions](#update-an-existing-github-installation).
+For a local Codex installation, replace the extracted marketplace with the new
 version and run `codex plugin add cleannetwork@cleannetwork-tools` again, then
-start a new session. For a Git-backed marketplace, refresh the source first with
-`codex plugin marketplace upgrade cleannetwork-tools`. Check the version reported
-by `codex plugin list`; updating the catalog and installing the plugin are
-separate steps. Do not assume that publishing an SDK release updates this bundle.
+start a new session.
 
 To remove it:
 
@@ -239,7 +265,7 @@ calls a model/API. `verify_claude.py --claude-bin /path/to/claude` can select a
 specific CLI. The Claude check validates the upload ZIP locally; it does not
 upload to your account or prove server acceptance or account synchronization.
 
-Verified with Claude Code 2.1.322 and Codex 0.165.0-alpha.1.2. Desktop instructions
+Verified with Claude Code 2.1.322 and Codex 0.173.0-alpha.4.1. Desktop instructions
 were checked against official documentation; no desktop UI installation was
 performed. Whenever the upload projection changes, run both extracted consumer
 examples using the SDKs' documented verification commands.

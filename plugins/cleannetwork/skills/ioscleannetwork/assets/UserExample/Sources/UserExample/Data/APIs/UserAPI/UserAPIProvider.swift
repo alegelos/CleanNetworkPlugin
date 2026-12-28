@@ -1,27 +1,57 @@
 import Foundation
 import iOSCleanNetwork
-import UserDomain
 
-public struct UserAPIProvider: ApiProvider, UserProviderProtocol {
-    public let baseURL: URL
-    public let session: any NetworkSessionProtocol
+final class UserAPIProvider: UserProviderProtocol {
 
-    public init(baseURL: URL, session: any NetworkSessionProtocol = URLSession.shared) {
+    private let baseURL: URL
+    private let apiKey: String
+    private let session: any NetworkSessionProtocol
+    private let jsonDecoder: JSONDecoder
+
+    init(
+        baseURL: URL,
+        apiKey: String,
+        session: any NetworkSessionProtocol,
+        jsonDecoder: JSONDecoder = JSONDecoder()
+    ) {
         self.baseURL = baseURL
+        self.apiKey = apiKey
         self.session = session
+        self.jsonDecoder = jsonDecoder
     }
 
-    public func getUser(id: Int) async throws -> User {
-        let setup = UserAPISetup.getUser(baseURL: baseURL, id: id)
-        let (data, _) = try await session.data(for: setup)
-        return try JSONDecoder().decode(UserResponse.self, from: data).domain
+    func getUser(id: Int) async throws -> User {
+        let apiEndpointSetup = UserAPISetup.getUser(
+            baseURL: baseURL,
+            apiKey: apiKey,
+            id: id
+        )
+
+        let (responseData, _) = try await session.data(for: apiEndpointSetup)
+        let responseDTO = try jsonDecoder.decode(
+            UserAPISetup.UserResponseDTO.self,
+            from: responseData
+        )
+
+        return responseDTO.domain
     }
 
-    public func createUser(_ user: NewUser) async throws -> User {
-        let dto = CreateUserDTO(user)
-        let body = try JSONEncoder().encode(dto)
-        let setup = UserAPISetup.createUser(baseURL: baseURL, body: body)
-        let (data, _) = try await session.data(for: setup)
-        return try JSONDecoder().decode(UserResponse.self, from: data).domain
+    func createUser(_ newUser: NewUser) async throws -> User {
+        let requestDTO = UserAPISetup.CreateUserRequestDTO(domain: newUser)
+
+        let apiEndpointSetup = UserAPISetup.createUser(
+            baseURL: baseURL,
+            apiKey: apiKey,
+            createUserRequest: requestDTO
+        )
+
+        let (responseData, _) = try await session.data(for: apiEndpointSetup)
+        let responseDTO = try jsonDecoder.decode(
+            UserAPISetup.UserResponseDTO.self,
+            from: responseData
+        )
+
+        return responseDTO.domain
     }
+
 }

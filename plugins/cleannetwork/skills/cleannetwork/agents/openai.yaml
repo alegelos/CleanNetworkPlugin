@@ -1,4 +1,4 @@
 interface:
   display_name: "CleanNetwork"
   short_description: "Choose the right CleanNetwork SDK integration"
-  default_prompt: "Use $cleannetwork to select the SDK guide and adapt the integration to this project."
+  default_prompt: "Use $cleannetwork to select the SDK guide. For Swift, use the iOS skill's fixed folders, names and XCTest structure within existing targets."

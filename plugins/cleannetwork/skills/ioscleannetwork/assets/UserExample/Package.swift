@@ -6,7 +6,7 @@ import PackageDescription
 let sdkDependency: Package.Dependency
 if let localPath = ProcessInfo.processInfo.environment["IOS_CLEAN_NETWORK_PATH"],
    !localPath.isEmpty {
-    sdkDependency = .package(name: "ioscleannetwork", path: localPath)
+    sdkDependency = .package(name: "iOSCleanNetwork", path: localPath)
 } else {
     sdkDependency = .package(
         url: "https://github.com/alegelos/iOSCleanNetwork",
@@ -21,31 +21,25 @@ let package = Package(
         .macOS(.v14)
     ],
     products: [
-        .library(name: "UserExample", targets: ["UserDomain", "UserData"])
+        .library(name: "UserExample", targets: ["UserExample"])
     ],
     dependencies: [sdkDependency],
     targets: [
         .target(
-            name: "UserDomain",
-            path: "Sources/UserExample/Domain"
-        ),
-        .target(
-            name: "UserData",
+            name: "UserExample",
             dependencies: [
-                "UserDomain",
-                .product(name: "iOSCleanNetwork", package: "ioscleannetwork")
-            ],
-            path: "Sources/UserExample/Data"
+                .product(name: "iOSCleanNetwork", package: "iOSCleanNetwork")
+            ]
         ),
         .testTarget(
             name: "UserExampleTests",
             dependencies: [
-                "UserDomain",
-                "UserData",
-                .product(name: "iOSCleanNetwork", package: "ioscleannetwork"),
-                .product(name: "iOSCleanNetworkTesting", package: "ioscleannetwork")
+                "UserExample",
+                .product(name: "iOSCleanNetworkTesting", package: "iOSCleanNetwork")
             ],
-            resources: [.process("Resources")]
+            resources: [
+                .process("Data/Providers/UserAPI/Jsons")
+            ]
         )
     ]
 )

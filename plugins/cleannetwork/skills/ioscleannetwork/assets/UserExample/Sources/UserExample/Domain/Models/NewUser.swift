@@ -1,3 +1,5 @@
+import Foundation
+
 public struct NewUser: Equatable, Sendable {
     public let name: String
 

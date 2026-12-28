@@ -26,18 +26,18 @@ MANIFEST = '.claude-plugin/plugin.json'
 LAYOUT = 'upload-layout.json'
 SOURCE_LOCK = 'sources.lock.json'
 REVIEWED_SOURCES = {
-    'ioscleannetwork': ('1.0.4', 'cbcb6d0ecdbd85210db368e9872cc296fb3531e4'),
+    'ioscleannetwork': ('1.0.5', 'dbdaae56ce97aa13a8e93468e7ecbb4ac037d985'),
     'androidcleannetwork': ('1.0.1', '1d363a279ff60d3c30939b95428cec77c7f001c4'),
 }
 SWIFT_FIXTURE = ('skills/ioscleannetwork/assets/UserExample/Tests/'
-                 'UserExampleTests/Support/UserAPISetup+Fixtures.swift')
-UPLOAD_FIXTURE = SWIFT_FIXTURE.replace('UserAPISetup+Fixtures.swift',
-                                       'UserAPISetupFixtures.swift')
+                 'UserExampleTests/Data/Providers/UserAPI/UserAPISetup+Json.swift')
+UPLOAD_FIXTURE = SWIFT_FIXTURE.replace('UserAPISetup+Json.swift',
+                                       'UserAPISetupJson.swift')
 SWIFT_GUIDE = 'skills/ioscleannetwork/references/integration.md'
-SWIFT_LINK = (b'[UserAPISetup+Fixtures.swift](../assets/UserExample/Tests/'
-              b'UserExampleTests/Support/UserAPISetup+Fixtures.swift)')
-UPLOAD_LINK = SWIFT_LINK.replace(b'UserAPISetup+Fixtures.swift',
-                                 b'UserAPISetupFixtures.swift')
+SWIFT_LINK = (b'[UserAPISetup+Json.swift](../assets/UserExample/Tests/'
+              b'UserExampleTests/Data/Providers/UserAPI/UserAPISetup+Json.swift)')
+UPLOAD_LINK = SWIFT_LINK.replace(b'UserAPISetup+Json.swift',
+                                 b'UserAPISetupJson.swift')
 KOTLIN_SOURCE = re.compile(
     r'(skills/androidcleannetwork/assets/UserExample/(?:user-data|user-domain)/'
     r'src/(?:main|test)/kotlin)/com/example/user/(?:[^/]+/)+([^/]+\.kt)')
