@@ -1,8 +1,28 @@
 # CleanNetwork Projects
 
-CleanNetwork Projects can create a SwiftUI app backed by fictional Users data, or plan how to adopt the same architecture in an existing iOS app. The versioned profile uses iOSCleanNetwork 1.0.4, a single application module and its tests. Android endpoint integration remains available through the bundled guide.
+CleanNetwork Projects creates a SwiftUI starter, plans a Users migration, and helps a coding agent maintain an iOS app or library that already uses CleanNetwork. The starter and migration profile use iOSCleanNetwork 1.0.4. Feature and bug work follows the SDK version and architecture in the consumer checkout. Android endpoint integration is also available through the bundled Android guide.
 
-Watch the [walkthrough of both iOS workflows](https://github.com/alegelos/CleanNetworkPlugin/blob/main/docs/media/projects-demo.mp4).
+Watch the [walkthrough of project creation and Users migration](https://github.com/alegelos/CleanNetworkPlugin/blob/main/docs/media/projects-demo.mp4).
+
+## Install in Claude
+
+Follow the [Claude marketplace instructions](PROJECTS_CLAUDE.md) to install
+`cleannetwork-projects@cleannetwork-tools` from `alegelos/CleanNetworkPlugin`.
+Start a new Claude Code session and run `/cleannetwork-projects:ios-projects`.
+Use `/cleannetwork-projects:ub-mode` to request the optional test-driven workflow.
+
+## Work on an existing CleanNetwork project
+
+Open the consumer checkout in Claude Code or Codex. In Codex, select `$cleannetwork-projects:ios-projects`.
+
+| Task | Example request |
+| --- | --- |
+| Add a feature | “Add a name filter to the Users screen. Search the loaded users as I type, ignore case and accents, and keep their original order.” |
+| Fix a bug | “After I refresh the Users screen twice, each user appears twice. Reproduce it, fix it, and verify that a failed refresh still keeps the previous list.” |
+
+The agent follows a nearby feature through the affected targets, implements the change and runs the project's tests. For a network feature, provide the endpoint contract so the agent can wire it into the existing provider and session. Both maintenance workflows run in the checkout and need no connection to the Projects MCP.
+
+For test-driven work, explicitly select `$cleannetwork-projects:ub-mode` alongside the project skill. It is an optional adaptation of Robert C. Martin’s [ub-mode](https://github.com/unclebob/ub-mode), bundled with its MIT notice. The external quality tools mentioned in the skill are separate installations.
 
 ## Try it locally
 
@@ -41,12 +61,12 @@ The local Streamable HTTP endpoint is `http://127.0.0.1:8000/mcp`. To install a 
 
 ```sh
 python3 -m project_tools.package_plugin --development --endpoint http://127.0.0.1:8000/mcp
-unzip -q dist/projects-local/cleannetwork-projects-marketplace-0.1.0.zip -d /tmp/cleannetwork-project-tools
+unzip -q dist/projects-local/cleannetwork-projects-marketplace-0.2.0.zip -d /tmp/cleannetwork-project-tools
 codex plugin marketplace add /tmp/cleannetwork-project-tools
 codex plugin add cleannetwork-projects@cleannetwork-project-tools
 ```
 
-Keep that directory available. In a new Codex session in the consumer workspace, ask: “Use CleanNetwork Projects to create a SwiftUI app named UserDemo with a tested Users feature.” For an existing project, select the feature and ask to preserve its screen and live request contract.
+Keep that directory available. In a new Codex session in the consumer workspace, ask: “Use CleanNetwork Projects to create a SwiftUI app named UserDemo with a tested Users feature.” To migrate an existing Users feature, ask to preserve its screen and live request contract. For work in a project that already uses the architecture, use the feature or bug prompts above.
 
 ## Host and package for OpenAI
 

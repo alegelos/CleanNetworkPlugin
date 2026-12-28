@@ -1,11 +1,24 @@
 ---
 name: ios-projects
-description: Create a SwiftUI app with a tested CleanNetwork Users feature, or adopt that architecture in an existing single-module iOS app while retaining its screen and ViewModel. Use the CleanNetwork Projects MCP tools for project creation and feature migration.
+description: Create a SwiftUI app, adopt CleanNetwork in an existing iOS app, or add features and fix bugs in an iOS app or library that already uses the architecture. Route creation and adoption to the project tools; implement ongoing feature and bug work locally in the existing structure.
 ---
 
-# Create or adapt an iOS app
+# Create or maintain an iOS project
 
-The tools return source files and integration steps. The coding agent applies them in the user's checkout. In a chat without a checkout, deliver the generated files or a preview and distinguish those from a compiled app.
+## Choose the requested work
+
+Inspect the requested outcome and the relevant consumer code before choosing a route:
+
+- **New app:** use [Start a project](#start-a-project).
+- **First adoption or requested migration:** use [Adopt the Users feature](#adopt-the-users-feature). An existing CleanNetwork dependency alone does not mean every feature has been adopted.
+- **New functionality in an established architecture:** read [Local feature and bug work](references/maintenance.md) and implement it in the checkout, using the nearest implemented feature as the pattern.
+- **Incorrect existing behavior:** read that same local workflow, reproduce the bug and make the targeted correction. A bugfix is not a request to regenerate or migrate a feature.
+
+The maintenance routes work with single-target apps, separate Domain/Data modules and libraries without UI. They do not call `create_ios_project` or `plan_ios_migration`, upload consumer source, or require an adoption receipt. Add networking or presentation only when the requested behavior needs it.
+
+The optional `$cleannetwork-projects:ub-mode` adds completion discipline when explicitly requested. Only then read [ub-mode](../ub-mode/SKILL.md); ordinary creation, migration, feature and bug tasks use their own routes without it.
+
+For creation and migration, the tools return source files and integration steps. The coding agent applies them in the user's checkout. In a chat without a checkout, deliver the generated files or a preview and distinguish those from a compiled app. Local maintenance needs the relevant code; if it is unavailable, state what cannot be inspected or verified rather than presenting a generated starter as the change.
 
 ## Start a project
 
@@ -17,7 +30,7 @@ Identify the app and test targets, the existing Users view model, the resolved i
 
 Call `plan_ios_migration` with relative directory names, the module name, version, existing view model path, and an inventory of relevant relative files mapped to SHA-256 of their current bytes. Only small structural metadata belongs in these calls. Keep source contents, sample responses from real services, local absolute paths, endpoint credentials and unrelated project paths in the checkout. When names reveal private information use neutral aliases and map the returned paths locally, or use the local engine.
 
-## Applying either plan
+## Applying a creation or migration plan
 
 - Review the planned paths and target memberships. Compare against the actual checkout, including untracked files, case variants, symlinks and parent directories. A path absent from the submitted inventory can still exist locally. For collisions, reuse a compatible implementation or explain the concrete conflict before changing it.
 - Write requested new files into the chosen workspace. Preserve identical files. Treat the returned fixture contract as an example. For an existing feature, derive the actual base URL, request, response mapping, session, authentication and error behavior from the app and its contract.
@@ -26,7 +39,7 @@ Call `plan_ios_migration` with relative directory names, the module name, versio
 
 ## Recognize a reviewed adoption on later runs
 
-Save the JSON result of the migration tool to a temporary file outside the consumer checkout. The packaged `scripts/adoption.py` helper reads checkout files locally. On every adoption run, reconcile that result before proposing edits:
+This receipt workflow applies to adoption runs, not ordinary feature additions or bugfixes. Save the JSON result of the migration tool to a temporary file outside the consumer checkout. The packaged `scripts/adoption.py` helper reads checkout files locally. On every adoption run, reconcile that result before proposing edits:
 
 ```sh
 python3 /path/to/installed/ios-projects/scripts/adoption.py check --root "$PROJECT_DIR" --plan "$PLAN_JSON"

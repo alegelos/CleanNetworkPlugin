@@ -1,0 +1,6 @@
+interface:
+  display_name: "ub-mode (optional)"
+  short_description: "Opt-in engineering discipline for coding tasks"
+  default_prompt: "Use $cleannetwork-projects:ub-mode to implement this change with a failing test first."
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,15 @@
+{
+  "name": "cleannetwork-projects",
+  "version": "0.2.0",
+  "description": "Create SwiftUI projects, migrate a Users feature, and add features or fix bugs in iOS apps that use CleanNetwork.",
+  "author": {
+    "name": "alegelos"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/alegelos/CleanNetworkPlugin",
+  "repository": "https://github.com/alegelos/CleanNetworkPlugin",
+  "displayName": "CleanNetwork Projects",
+  "icon": "./assets/icon.png",
+  "mcpServers": "./.mcp.json",
+  "privacyPolicyUrl": "https://github.com/alegelos/CleanNetworkPlugin/blob/main/docs/PROJECTS_PRIVACY.md"
+}

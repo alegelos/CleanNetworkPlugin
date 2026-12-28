@@ -9,6 +9,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parent.parent
 PLUGIN = ROOT / 'plugins/cleannetwork'
 SKILLS = {'cleannetwork', 'ioscleannetwork', 'androidcleannetwork'}
+CLAUDE_PROJECTS = 'plugins/cleannetwork-projects-claude'
 EXCLUDED = {'.git', '.build', '.swiftpm', '.gradle', '.kotlin', 'build',
             '__pycache__', '.DS_Store', 'local.properties', '.idea', 'Package.resolved'}
 
@@ -95,12 +96,19 @@ def validate(root=ROOT):
     claude_marketplace = read_json(root / '.claude-plugin/marketplace.json')
     if (claude_marketplace['name'] != marketplace['name']
             or claude_marketplace['owner'] != manifest['author']
-            or len(claude_marketplace['plugins']) != 1):
+            or len(claude_marketplace['plugins']) != 2):
         raise ValueError('Unexpected Claude marketplace identity/content')
-    claude_entry = claude_marketplace['plugins'][0]
-    if (claude_entry['name'] != manifest['name']
-            or claude_entry['source'] != './plugins/cleannetwork'):
+    sources = {item['name']: item['source'] for item in claude_marketplace['plugins']}
+    if sources != {'cleannetwork': './plugins/cleannetwork',
+                   'cleannetwork-projects': f'./{CLAUDE_PROJECTS}'}:
         raise ValueError('Claude marketplace does not point at the packaged plugin')
+    projects = root / CLAUDE_PROJECTS
+    projects_manifest = read_json(projects / '.claude-plugin/plugin.json')
+    if (projects_manifest['name'] != 'cleannetwork-projects'
+            or projects_manifest.get('mcpServers') != './.mcp.json'
+            or not (projects / '.mcp.json').is_file()
+            or not (projects / 'skills/ios-projects/scripts/adoption.py').is_file()):
+        raise ValueError('Incomplete Claude Projects plugin')
     if {p.name for p in (plugin / 'skills').iterdir()} != SKILLS:
         raise ValueError('Expected exactly the router and two SDK skills')
     lock = read_json(plugin / 'sources.lock.json')

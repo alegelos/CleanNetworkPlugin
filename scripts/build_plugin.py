@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 
 from claude_upload import MAX_BYTES, create_upload, validate_upload
-from plugin_tools import ROOT, extract_zip, files_under, inventory, validate, write_zip
+from plugin_tools import CLAUDE_PROJECTS, ROOT, extract_zip, files_under, inventory, validate, write_zip
 
 
 def build(root=ROOT):
@@ -20,6 +20,8 @@ def build(root=ROOT):
     files = files_under(plugin)
     write_zip(plugin_zip, files)
     marketplace_files = {f'plugins/cleannetwork/{name}': path for name, path in files.items()}
+    for name, path in files_under(root / CLAUDE_PROJECTS).items():
+        marketplace_files[f'{CLAUDE_PROJECTS}/{name}'] = path
     for relative in ('.agents/plugins/marketplace.json', '.claude-plugin/marketplace.json',
                      'README.md', 'AGENTS.md', 'LICENSE'):
         marketplace_files[relative] = root / relative
@@ -41,6 +43,9 @@ def build(root=ROOT):
         if inventory(temp / 'plugin') != inventory(plugin):
             raise ValueError('Plugin ZIP round-trip differs')
         validate(temp / 'marketplace')
+        if inventory(temp / 'marketplace' / CLAUDE_PROJECTS) != inventory(root / CLAUDE_PROJECTS):
+            raise ValueError('Claude Projects marketplace round-trip differs')
+        validate_upload(temp / 'marketplace' / CLAUDE_PROJECTS)
         validate_upload(temp / 'claude')
         if inventory(temp / 'claude') != inventory(temp / 'claude-staged'):
             raise ValueError('Claude ZIP round-trip differs')

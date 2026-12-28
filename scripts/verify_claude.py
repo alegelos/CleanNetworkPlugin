@@ -11,9 +11,11 @@ import subprocess
 import tempfile
 
 from claude_upload import create_upload, validate_upload
-from plugin_tools import ROOT, SKILLS, extract_zip, inventory, validate
+from plugin_tools import CLAUDE_PROJECTS, ROOT, SKILLS, extract_zip, inventory, validate
 
 PLUGIN_ID = 'cleannetwork@cleannetwork-tools'
+PROJECTS_ID = 'cleannetwork-projects@cleannetwork-tools'
+PROJECTS_SKILLS = SKILLS | {'ios-projects', 'ub-mode'}
 
 
 def check(work_dir, claude_bin=None):
@@ -35,6 +37,10 @@ def check(work_dir, claude_bin=None):
     source_plugin = extracted / 'plugins/cleannetwork'
     if inventory(source_plugin) != inventory(ROOT / 'plugins/cleannetwork'):
         raise ValueError('Marketplace archive is stale; rebuild first')
+    projects = extracted / CLAUDE_PROJECTS
+    if inventory(projects) != inventory(ROOT / CLAUDE_PROJECTS):
+        raise ValueError('Projects archive is stale; rebuild first')
+    projects_manifest = validate_upload(projects)
     upload_marketplace = work / 'upload-marketplace'
     upload_plugin = upload_marketplace / 'plugins/cleannetwork'
     extract_zip(upload_archive, upload_plugin)
@@ -85,16 +91,23 @@ def check(work_dir, claude_bin=None):
             raise ValueError('Claude reads an unexpected plugin folder')
         details = run('plugin', 'details', plugin_id)
         match = re.search(r'^\s*Skills \((\d+)\)\s+(.+)$', details, re.M)
-        if not match or int(match[1]) != len(SKILLS) or set(match[2].split(', ')) != SKILLS:
-            raise ValueError('Claude did not discover exactly the three expected skills')
-        for kind in ('Agents', 'Hooks', 'MCP servers', 'LSP servers'):
+        skills = PROJECTS_SKILLS if plugin_id == PROJECTS_ID else SKILLS
+        if not match or int(match[1]) != len(skills) or set(match[2].split(', ')) != skills:
+            raise ValueError(f'Unexpected skills for {plugin_id}')
+        if plugin_id == PROJECTS_ID:
+            expected_servers = json.loads((expected_source / '.mcp.json').read_text())['mcpServers']
+            if row.get('mcpServers') != expected_servers:
+                raise ValueError('Claude did not load the Projects server')
+        elif not re.search(r'^\s*MCP servers \(0\)\s*$', details, re.M):
+            raise ValueError('Unexpected MCP server in the integration plugin')
+        for kind in ('Agents', 'Hooks', 'LSP servers'):
             if not re.search(rf'^\s*{kind} \(0\)\s*$', details, re.M):
                 raise ValueError(f'Unexpected executable component: {kind}')
         return row
 
     try:
         cli_version = run('--version').strip()
-        for target in (source_plugin, extracted, upload_plugin):
+        for target in (source_plugin, projects, extracted, upload_plugin):
             report = run('plugin', 'validate', str(target), '--strict', '--json', as_json=True)
             if not report['success']:
                 raise ValueError('Claude reported invalid metadata')
@@ -105,6 +118,9 @@ def check(work_dir, claude_bin=None):
             raise ValueError('Claude registered the wrong marketplace')
         run('plugin', 'install', PLUGIN_ID, '--scope', 'user', '--json', as_json=True)
         original_install = installed(PLUGIN_ID, source_plugin, manifest['version'])
+        run('plugin', 'install', PROJECTS_ID, '--scope', 'user', '--json', as_json=True)
+        projects_install = installed(PROJECTS_ID, projects, projects_manifest['version'])
+        run('plugin', 'uninstall', PROJECTS_ID, '--scope', 'user', '--json', as_json=True)
 
         # Change only temporary manifests; exercise update without uninstalling.
         major, minor, patch = map(int, manifest['version'].split('.'))
@@ -154,11 +170,13 @@ def check(work_dir, claude_bin=None):
                'archive_sha256': hashlib.sha256(archive.read_bytes()).hexdigest(),
                'upload_sha256': hashlib.sha256(upload_archive.read_bytes()).hexdigest(),
                'work_dir': str(work), 'install': original_install, 'upload_install': upload_install,
+               'projects_install': projects_install, 'projects_skills': sorted(PROJECTS_SKILLS),
                'skills': sorted(SKILLS), 'update_without_uninstall': next_version,
                'removal_verified': True, 'personal_config_unchanged': True,
                'account_upload_performed': False}
     (work_dir / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
-    print(json.dumps({'claude_version': cli_version, 'skills': sorted(SKILLS), 'work_dir': str(work)}))
+    print(json.dumps({'claude_version': cli_version, 'skills': sorted(SKILLS),
+                      'projects_skills': sorted(PROJECTS_SKILLS), 'work_dir': str(work)}))
     print('CLAUDE_PLUGIN_VERIFIED')
 
 

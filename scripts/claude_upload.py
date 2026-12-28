@@ -176,11 +176,13 @@ def _manifest(root, files):
     return manifest
 
 
-def _validate_skills(files):
-    expected = {f'skills/{name}/SKILL.md': name
-                for name in (*REVIEWED_SOURCES, 'cleannetwork')}
+def _validate_skills(files, plugin_name):
+    skills = {*REVIEWED_SOURCES, 'cleannetwork'}
+    if plugin_name == 'cleannetwork-projects':
+        skills.update(('ios-projects', 'ub-mode'))
+    expected = {f'skills/{name}/SKILL.md': name for name in skills}
     if {name for name in files if PurePosixPath(name).name == 'SKILL.md'} != set(expected):
-        raise ValueError('Upload needs exactly the three expected skill entrypoints')
+        raise ValueError(f'Unexpected skill entrypoints for {plugin_name}')
     for path, name in expected.items():
         text = files[path].read_text(encoding='utf-8')
         frontmatter = re.match(r'\A---\n(.*?)\n---(?:\n|\Z)', text, re.S)
@@ -253,7 +255,7 @@ def validate_upload(root: Path):
     expected = _layout(manifest['version'], files[SOURCE_LOCK].read_bytes(), transformations)
     if read_json(root / LAYOUT) != expected:
         raise ValueError('Upload layout provenance does not match the source projection')
-    _validate_skills(files)
+    _validate_skills(files, manifest['name'])
     _validate_links(root, files)
     return manifest
 

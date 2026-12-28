@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "cleannetwork_projects": {
+      "type": "http",
+      "url": "https://cleannetwork.vapai.me/mcp"
+    }
+  }
+}
