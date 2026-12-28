@@ -22,6 +22,11 @@ file paths to its upload limits, as described below.
 
 The companion **CleanNetwork Projects** plugin creates a SwiftUI Xcode project, migrates an existing Users feature, and helps you add features or fix bugs in a project that already uses CleanNetwork. In a consumer checkout, the coding agent uses the existing implementation and tests. [Generator and installation guide](https://github.com/alegelos/CleanNetworkPlugin/blob/main/docs/PROJECTS.md).
 
+In Claude, choose **Plugins → Add → Add marketplace → Add from a repository**.
+Enter `https://github.com/alegelos/CleanNetworkPlugin` and select **CleanNetwork Projects**.
+It includes the SDK guides. Start a new Claude Code session in your project and
+invoke `/cleannetwork-projects:ios-projects`. [Claude setup and connector](docs/PROJECTS_CLAUDE.md).
+
 ## Install from GitHub
 
 The public marketplace is **alegelos/CleanNetworkPlugin**. In Codex:
@@ -157,8 +162,9 @@ The upload archive removes `+` from one Swift fixture filename, adjusts its guid
 link, and shortens the Kotlin source paths while preserving package declarations.
 It retains complete runnable examples. Its `upload-layout.json` records the
 projection and file hashes; `sources.lock.json` describes the canonical upstream
-files. The repository, local marketplace and Codex archive keep the original
-paths and bytes. These transformations follow the
+files. The original CleanNetwork plugin and Codex archive keep the original
+paths and bytes. The Claude Projects directory also uses the upload layout.
+These transformations follow the
 [Claude upload requirements](https://platform.claude.com/docs/en/manage-claude/plugins-api#upload-requirements).
 
 These archives are published on GitHub Releases. The repository and its
@@ -217,6 +223,14 @@ review upstream first, change the corresponding tag/commit in the lock while
 keeping the previous file hashes, then sync. Update the router baselines and this
 README, bump the version in both plugin manifests, review the upload projection,
 validate and rebuild. Do not edit the copied platform guides independently.
+
+Claude copies only the selected directory when it installs a plugin from Git.
+The repository therefore includes a generated, self-contained Projects bundle
+in `plugins/cleannetwork-projects-claude/`. After changing the Projects sources,
+the SDK pins, or the Claude setup guide, stage a fresh copy from the checkout
+with `python3 -m project_tools.claude_marketplace dist/next-claude-projects`
+using an unused output path. Review the diff and replace the generated directory
+with that copy. The Projects packaging test checks every file and executable bit.
 
 Both client checks use isolated configuration directories, install from extracted
 archives, verify skill discovery through the real CLI and keep receipts. They

@@ -6,10 +6,32 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from project_tools.claude_marketplace import build_claude
 from project_tools.package_plugin import build, service_url
+from plugin_tools import ROOT, inventory, read_json
 
 
 class ProjectPackageTests(unittest.TestCase):
+    def test_claude_marketplace_installs_the_complete_current_projects_bundle(self):
+        catalog = read_json(ROOT / '.claude-plugin/marketplace.json')
+        entry = next(item for item in catalog['plugins'] if item['name'] == 'cleannetwork-projects')
+        plugin = ROOT / entry['source']
+        with tempfile.TemporaryDirectory() as temp:
+            expected = build_claude(Path(temp) / 'plugin')
+            self.assertEqual(inventory(expected), inventory(plugin))
+        shared = read_json(ROOT / 'plugins/cleannetwork-projects/plugin.json')
+        manifest = read_json(plugin / '.claude-plugin/plugin.json')
+        for field in ('name', 'version', 'description'):
+            self.assertEqual(shared[field], manifest[field])
+        config = read_json(plugin / manifest['mcpServers'])
+        self.assertEqual(config['mcpServers'], {
+            'cleannetwork_projects': {'type': 'http', 'url': 'https://cleannetwork.vapai.me/mcp'}
+        })
+        self.assertEqual((plugin / 'skills/ios-projects/scripts/adoption.py').read_bytes(),
+                         (ROOT / 'project_tools/adoption.py').read_bytes())
+        optional = (plugin / 'skills/ub-mode/SKILL.md').read_text()
+        self.assertIn('disable-model-invocation: true', optional.split('\n---\n', 1)[0])
+
     def test_installed_project_workflows_have_their_references_and_upstream_notice(self):
         with tempfile.TemporaryDirectory() as temp:
             archive, _ = build('http://127.0.0.1:8000/mcp', temp, development=True)

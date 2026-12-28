@@ -40,12 +40,25 @@ def service_url(value, *, development=False):
     return value
 
 
+def project_files():
+    """Collect the complete plugin before applying client-specific metadata."""
+    source = ROOT / 'plugins' / 'cleannetwork-projects'
+    legacy = ROOT / 'plugins' / 'cleannetwork'
+    files = files_under(source)
+    for folder in ('skills', 'assets'):
+        for name, path in files_under(legacy / folder).items():
+            files[f'{folder}/{name}'] = path
+    for name in ('LICENSE', 'sources.lock.json'):
+        files[name] = legacy / name
+    files['skills/ios-projects/scripts/adoption.py'] = ROOT / 'project_tools' / 'adoption.py'
+    return files
+
+
 def build(endpoint, output_dir, *, development=False, demo_url=None):
     service_url(endpoint, development=development)
     validate()
-    source = ROOT / 'plugins' / 'cleannetwork-projects'
-    legacy = ROOT / 'plugins' / 'cleannetwork'
-    manifest = json.loads((source / 'plugin.json').read_bytes())
+    files = project_files()
+    manifest = json.loads(files['plugin.json'].read_bytes())
     if demo_url:
         url = urlsplit(demo_url)
         if url.scheme != 'https' or not url.hostname or url.username is not None or url.password is not None:
@@ -66,12 +79,6 @@ def build(endpoint, output_dir, *, development=False, demo_url=None):
             path.write_text(json.dumps(body, indent=2) + '\n', encoding='utf-8')
             return path
 
-        files = files_under(source)
-        files.update({f'skills/{name}': path for name, path in files_under(legacy / 'skills').items()})
-        files.update({f'assets/{name}': path for name, path in files_under(legacy / 'assets').items()})
-        for name in ('LICENSE', 'sources.lock.json'):
-            files[name] = legacy / name
-        files['skills/ios-projects/scripts/adoption.py'] = ROOT / 'project_tools' / 'adoption.py'
         files['plugin.json'] = asset('plugin.json', manifest)
         files['mcp.json'] = asset('mcp.json', {
             '$schema': 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json',

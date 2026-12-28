@@ -4,9 +4,16 @@ CleanNetwork Projects creates a SwiftUI starter, plans a Users migration, and he
 
 Watch the [walkthrough of project creation and Users migration](https://github.com/alegelos/CleanNetworkPlugin/blob/main/docs/media/projects-demo.mp4).
 
+## Install in Claude
+
+Follow the [Claude marketplace instructions](PROJECTS_CLAUDE.md) to install
+`cleannetwork-projects@cleannetwork-tools` from `alegelos/CleanNetworkPlugin`.
+Start a new Claude Code session and run `/cleannetwork-projects:ios-projects`.
+Use `/cleannetwork-projects:ub-mode` to request the optional test-driven workflow.
+
 ## Work on an existing CleanNetwork project
 
-Open the consumer checkout in Codex and select `$cleannetwork-projects:ios-projects`. For example:
+Open the consumer checkout in Claude Code or Codex. In Codex, select `$cleannetwork-projects:ios-projects`.
 
 | Task | Example request |
 | --- | --- |

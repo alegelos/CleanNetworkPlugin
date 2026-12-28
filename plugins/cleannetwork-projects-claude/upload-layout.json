@@ -1,0 +1,132 @@
+{
+  "base_plugin_version": "0.2.0",
+  "description": "Distribution-only path adaptation for Claude account uploads. The source lock describes canonical upstream files; the entries below record renamed files and the sole Markdown link edit. Kotlin package declarations and build configuration are unchanged.",
+  "format": 1,
+  "omitted": [
+    "plugin.json"
+  ],
+  "source_lock_sha256": "95524a73883135e711073642448442c8d511bde6c31058076e3510cbefa26859",
+  "target": "claude-account-upload",
+  "transformations": [
+    {
+      "executable": false,
+      "output": "skills/androidcleannetwork/assets/UserExample/user-data/src/main/kotlin/CreateUserDTO.kt",
+      "output_sha256": "3f0d524b5e378f7d82780400b5655ceaaa60d3540dfa86bd0bd61b51913d6291",
+      "reason": "flatten-kotlin-source-path",
+      "source": "skills/androidcleannetwork/assets/UserExample/user-data/src/main/kotlin/com/example/user/data/CreateUserDTO.kt",
+      "source_sha256": "3f0d524b5e378f7d82780400b5655ceaaa60d3540dfa86bd0bd61b51913d6291"
+    },
+    {
+      "executable": false,
+      "output": "skills/androidcleannetwork/assets/UserExample/user-data/src/main/kotlin/UserApiProvider.kt",
+      "output_sha256": "e484babf14f23d4de816ac44aa0ab576c0bf4af49ab11179f1709d0fa54d9666",
+      "reason": "flatten-kotlin-source-path",
+      "source": "skills/androidcleannetwork/assets/UserExample/user-data/src/main/kotlin/com/example/user/data/UserApiProvider.kt",
+      "source_sha256": "e484babf14f23d4de816ac44aa0ab576c0bf4af49ab11179f1709d0fa54d9666"
+    },
+    {
+      "executable": false,
+      "output": "skills/androidcleannetwork/assets/UserExample/user-data/src/main/kotlin/UserApiSetup.kt",
+      "output_sha256": "8e67c6a8e45d5ee5124664cdd153b6180f5b7068df6cced8acab8d1532fc6209",
+      "reason": "flatten-kotlin-source-path",
+      "source": "skills/androidcleannetwork/assets/UserExample/user-data/src/main/kotlin/com/example/user/data/UserApiSetup.kt",
+      "source_sha256": "8e67c6a8e45d5ee5124664cdd153b6180f5b7068df6cced8acab8d1532fc6209"
+    },
+    {
+      "executable": false,
+      "output": "skills/androidcleannetwork/assets/UserExample/user-data/src/main/kotlin/UserResponse.kt",
+      "output_sha256": "201da1791d2465e65df883e24348a112b43354053abdf3409d1102dc7a431da6",
+      "reason": "flatten-kotlin-source-path",
+      "source": "skills/androidcleannetwork/assets/UserExample/user-data/src/main/kotlin/com/example/user/data/UserResponse.kt",
+      "source_sha256": "201da1791d2465e65df883e24348a112b43354053abdf3409d1102dc7a431da6"
+    },
+    {
+      "executable": false,
+      "output": "skills/androidcleannetwork/assets/UserExample/user-data/src/test/kotlin/UserApiProviderTest.kt",
+      "output_sha256": "cd4a9e7b92cb8fd3f8730a379fba6a408da0aee746a31094fb87cff05b55c995",
+      "reason": "flatten-kotlin-source-path",
+      "source": "skills/androidcleannetwork/assets/UserExample/user-data/src/test/kotlin/com/example/user/data/UserApiProviderTest.kt",
+      "source_sha256": "cd4a9e7b92cb8fd3f8730a379fba6a408da0aee746a31094fb87cff05b55c995"
+    },
+    {
+      "executable": false,
+      "output": "skills/androidcleannetwork/assets/UserExample/user-data/src/test/kotlin/UserApiSetupTest.kt",
+      "output_sha256": "80b8cb130da726474864aadc3fcbb4b7577c5efeea48a33ce659a81fd0430afb",
+      "reason": "flatten-kotlin-source-path",
+      "source": "skills/androidcleannetwork/assets/UserExample/user-data/src/test/kotlin/com/example/user/data/UserApiSetupTest.kt",
+      "source_sha256": "80b8cb130da726474864aadc3fcbb4b7577c5efeea48a33ce659a81fd0430afb"
+    },
+    {
+      "executable": false,
+      "output": "skills/androidcleannetwork/assets/UserExample/user-data/src/test/kotlin/UserProviderSpyTest.kt",
+      "output_sha256": "dbf45ff0bbbfd8578906fb81e77bdb17bccb4b77fc12cb4db94352620ae0d245",
+      "reason": "flatten-kotlin-source-path",
+      "source": "skills/androidcleannetwork/assets/UserExample/user-data/src/test/kotlin/com/example/user/data/UserProviderSpyTest.kt",
+      "source_sha256": "dbf45ff0bbbfd8578906fb81e77bdb17bccb4b77fc12cb4db94352620ae0d245"
+    },
+    {
+      "executable": false,
+      "output": "skills/androidcleannetwork/assets/UserExample/user-data/src/test/kotlin/StubNetworkSession.kt",
+      "output_sha256": "91552295ff952c462bbe3b2707e99887d50c13863c0622e8e3c1c7dacaa7b5ad",
+      "reason": "flatten-kotlin-source-path",
+      "source": "skills/androidcleannetwork/assets/UserExample/user-data/src/test/kotlin/com/example/user/data/support/StubNetworkSession.kt",
+      "source_sha256": "91552295ff952c462bbe3b2707e99887d50c13863c0622e8e3c1c7dacaa7b5ad"
+    },
+    {
+      "executable": false,
+      "output": "skills/androidcleannetwork/assets/UserExample/user-data/src/test/kotlin/UserApiFixtures.kt",
+      "output_sha256": "52e9fa1a5370fa64d75cd8db7401e6f5679051e041404af8913124c853f83a01",
+      "reason": "flatten-kotlin-source-path",
+      "source": "skills/androidcleannetwork/assets/UserExample/user-data/src/test/kotlin/com/example/user/data/support/UserApiFixtures.kt",
+      "source_sha256": "52e9fa1a5370fa64d75cd8db7401e6f5679051e041404af8913124c853f83a01"
+    },
+    {
+      "executable": false,
+      "output": "skills/androidcleannetwork/assets/UserExample/user-data/src/test/kotlin/UserProviderSpy.kt",
+      "output_sha256": "f13368b38d04fffa6dea517738ee4cb602ba0e5bc29d34998e99a11ffccc1f89",
+      "reason": "flatten-kotlin-source-path",
+      "source": "skills/androidcleannetwork/assets/UserExample/user-data/src/test/kotlin/com/example/user/data/support/UserProviderSpy.kt",
+      "source_sha256": "f13368b38d04fffa6dea517738ee4cb602ba0e5bc29d34998e99a11ffccc1f89"
+    },
+    {
+      "executable": false,
+      "output": "skills/androidcleannetwork/assets/UserExample/user-domain/src/main/kotlin/NewUser.kt",
+      "output_sha256": "cadf222d99334707d8a23ade0eef054f76247d643bf9d5a36a2e86a8fd8b8db3",
+      "reason": "flatten-kotlin-source-path",
+      "source": "skills/androidcleannetwork/assets/UserExample/user-domain/src/main/kotlin/com/example/user/domain/NewUser.kt",
+      "source_sha256": "cadf222d99334707d8a23ade0eef054f76247d643bf9d5a36a2e86a8fd8b8db3"
+    },
+    {
+      "executable": false,
+      "output": "skills/androidcleannetwork/assets/UserExample/user-domain/src/main/kotlin/User.kt",
+      "output_sha256": "243cb0e0269311a541bd11fecc333f58c2da6c5e9d9e0a4ba1eaec534d76b9d4",
+      "reason": "flatten-kotlin-source-path",
+      "source": "skills/androidcleannetwork/assets/UserExample/user-domain/src/main/kotlin/com/example/user/domain/User.kt",
+      "source_sha256": "243cb0e0269311a541bd11fecc333f58c2da6c5e9d9e0a4ba1eaec534d76b9d4"
+    },
+    {
+      "executable": false,
+      "output": "skills/androidcleannetwork/assets/UserExample/user-domain/src/main/kotlin/UserProviderProtocol.kt",
+      "output_sha256": "348543d0cbe294424ab0a31ba99dfcfde073e8ea7f1eb160db0543a98b7f3c0d",
+      "reason": "flatten-kotlin-source-path",
+      "source": "skills/androidcleannetwork/assets/UserExample/user-domain/src/main/kotlin/com/example/user/domain/UserProviderProtocol.kt",
+      "source_sha256": "348543d0cbe294424ab0a31ba99dfcfde073e8ea7f1eb160db0543a98b7f3c0d"
+    },
+    {
+      "executable": false,
+      "output": "skills/ioscleannetwork/assets/UserExample/Tests/UserExampleTests/Support/UserAPISetupFixtures.swift",
+      "output_sha256": "607fb7f10610c3a96235cb226ccb5cb447ede731fa50d859ea1926306813ace1",
+      "reason": "rename-swift-fixture",
+      "source": "skills/ioscleannetwork/assets/UserExample/Tests/UserExampleTests/Support/UserAPISetup+Fixtures.swift",
+      "source_sha256": "607fb7f10610c3a96235cb226ccb5cb447ede731fa50d859ea1926306813ace1"
+    },
+    {
+      "executable": false,
+      "output": "skills/ioscleannetwork/references/integration.md",
+      "output_sha256": "d935744bedd0a2523e37a9da79a74ef2ccfea313fb6db798af072e3c57831cd6",
+      "reason": "update-swift-fixture-link",
+      "source": "skills/ioscleannetwork/references/integration.md",
+      "source_sha256": "b59da1ff9ef27424daa85c5234eb04cd1878cfc80fc7b9c498cf828e251184f4"
+    }
+  ]
+}
