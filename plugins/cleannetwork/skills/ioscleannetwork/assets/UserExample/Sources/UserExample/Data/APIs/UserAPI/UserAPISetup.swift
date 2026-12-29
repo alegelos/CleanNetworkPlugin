@@ -14,7 +14,7 @@ enum UserAPISetup {
     )
 }
 
-extension UserAPISetup: ApiSetupProtocol {
+extension UserAPISetup: UserExampleApiSetupProtocol {
 
     var request: URLRequest {
         get throws {

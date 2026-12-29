@@ -1,6 +1,5 @@
 import Foundation
 import XCTest
-import iOSCleanNetwork
 import iOSCleanNetworkTesting
 
 @testable import UserExample
@@ -132,14 +131,17 @@ final class UserAPIProviderTests: XCTestCase {
     func test_getUser_throwsServerErrorForStatus500() async {
         // Given
         service.resetAllCounters()
-        session.enqueue(.status(500))
+        session.enqueue(.status(500, body: Data(#"{"message":"Service unavailable"}"#.utf8)))
 
         // When / Then
         do {
             _ = try await service.user.getUser(id: 7)
             XCTFail("Expected getUser to throw server error")
         } catch {
-            XCTAssertEqual(error as? ApiErrors, .serverError)
+            XCTAssertEqual(
+                error,
+                .httpFailure(statusCode: 500, body: Data(#"{"message":"Service unavailable"}"#.utf8))
+            )
             XCTAssertEqual(session.receivedRequests.count, 1)
             XCTAssertEqual(
                 session.receivedRequests.first?.url?.absoluteString,
@@ -163,7 +165,7 @@ final class UserAPIProviderTests: XCTestCase {
             _ = try await service.user.getUser(id: 7)
             XCTFail("Expected getUser to throw injected error")
         } catch {
-            XCTAssertEqual(error as? UserExampleServiceProviderSpy.Errors, .timeout)
+            XCTAssertEqual(error, .connection(URLError(.timedOut)))
             XCTAssertTrue(session.receivedRequests.isEmpty)
             service.assertExpectedInvocations(
                 .user(.getUser)

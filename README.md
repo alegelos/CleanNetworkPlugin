@@ -10,10 +10,10 @@ connect to a service.
 | Included skill | Purpose | SDK baseline |
 | --- | --- | --- |
 | `cleannetwork` | Select the integration guide for the target platform | Both |
-| `ioscleannetwork` | Swift endpoint integration, mapping and tests | 1.1.0 |
+| `ioscleannetwork` | Swift endpoint integration, mapping and tests | 1.1.1 |
 | `androidcleannetwork` | Kotlin/Android endpoint integration, mapping and tests | 1.0.1 |
 
-Plugin version **0.5.0** is independent of the two SDK versions. The platform
+Plugin version **0.5.1** is independent of the two SDK versions. The platform
 guides and examples are copied unchanged from pinned upstream Git commits.
 Both clients share these sources. The Claude account upload adapts a few example
 file paths to its upload limits, as described below.
@@ -69,7 +69,7 @@ claude plugin marketplace update cleannetwork-tools
 claude plugin update cleannetwork@cleannetwork-tools --scope user
 ```
 
-Check for **0.5.0** with `codex plugin list` or `claude plugin list --json`.
+Check for **0.5.1** with `codex plugin list` or `claude plugin list --json`.
 Start a new session and invoke `$cleannetwork:ioscleannetwork` in Codex or
 `/cleannetwork:ioscleannetwork` in Claude Code. The Swift example and its
 request and error tests require iOSCleanNetwork **1.1.0** or later. Update
@@ -83,7 +83,7 @@ or a release ZIP. [Directory submission details](docs/PUBLISHING.md).
 ## Install from the Claude application
 
 In Claude Desktop or on the web, open **Customize → Plugins** and use the custom
-plugin upload option. Select `cleannetwork-claude-0.5.0.zip` from `dist/`, keeping
+plugin upload option. Select `cleannetwork-claude-0.5.1.zip` from `dist/`, keeping
 it zipped. Use this upload archive, not the marketplace archive. Plugins added
 there belong to your Claude account. Claude Code **2.1.273+**, signed in with the
 same account, syncs them at startup; API-key sessions do not sync account plugins.
@@ -98,7 +98,7 @@ See [Claude Code's desktop installation instructions](https://code.claude.com/do
 
 ## Install locally in Claude Code
 
-Register this checkout or the extracted `cleannetwork-marketplace-0.5.0.zip`:
+Register this checkout or the extracted `cleannetwork-marketplace-0.5.1.zip`:
 
 ```sh
 claude plugin marketplace add /path/to/CleanNetworkPlugin
@@ -139,7 +139,7 @@ codex plugin list --marketplace cleannetwork-tools --json
 ```
 
 Replace the path with this checkout, or the directory where you extracted
-`cleannetwork-marketplace-0.5.0.zip`. Keep the entire extracted marketplace,
+`cleannetwork-marketplace-0.5.1.zip`. Keep the entire extracted marketplace,
 including `.agents/` and `plugins/`, together and available at that path.
 
 Start a new Codex session in the **consumer app/SDK**. In Codex in the ChatGPT
@@ -180,15 +180,16 @@ inside their skills and remain the technical source of truth.
 
 `python3 scripts/build_plugin.py` produces three archives in `dist/`:
 
-- `cleannetwork-0.5.0.zip`: the plugin root with both client manifests.
-- `cleannetwork-marketplace-0.5.0.zip`: a complete local marketplace for both
+- `cleannetwork-0.5.1.zip`: the plugin root with both client manifests.
+- `cleannetwork-marketplace-0.5.1.zip`: a complete local marketplace for both
   clients, including maintenance/verification scripts.
-- `cleannetwork-claude-0.5.0.zip`: a Claude account upload with only the Claude
+- `cleannetwork-claude-0.5.1.zip`: a Claude account upload with only the Claude
   manifest and paths adapted to the account upload limits.
 - `SHA256SUMS.txt`: checksums of all three archives.
 
-The upload archive removes `+` from one Swift fixture filename, adjusts its guide
-link, and shortens the Kotlin source paths while preserving package declarations.
+The upload archive removes `+` from two Swift filenames (the fixture extension
+and the provider error mapper), updates the fixture link in the guide, and
+shortens the Kotlin source paths while preserving package declarations.
 It retains complete runnable examples. Its `upload-layout.json` records the
 projection and file hashes; `sources.lock.json` describes the canonical upstream
 files. The original CleanNetwork plugin and Codex archive keep the original

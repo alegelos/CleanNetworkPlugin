@@ -20,38 +20,46 @@ final class UserAPIProvider: UserProviderProtocol {
         self.jsonDecoder = jsonDecoder
     }
 
-    func getUser(id: Int) async throws -> User {
-        let apiEndpointSetup = UserAPISetup.getUser(
-            baseURL: baseURL,
-            apiKey: apiKey,
-            id: id
-        )
+    func getUser(id: Int) async throws(UserExampleProviderError) -> User {
+        do {
+            let apiEndpointSetup = UserAPISetup.getUser(
+                baseURL: baseURL,
+                apiKey: apiKey,
+                id: id
+            )
 
-        let (responseData, _) = try await session.data(for: apiEndpointSetup)
-        let responseDTO = try jsonDecoder.decode(
-            UserAPISetup.UserResponseDTO.self,
-            from: responseData
-        )
+            let (responseData, _) = try await session.data(for: apiEndpointSetup)
+            let responseDTO = try jsonDecoder.decode(
+                UserAPISetup.UserResponseDTO.self,
+                from: responseData
+            )
 
-        return responseDTO.domain
+            return responseDTO.domain
+        } catch {
+            throw UserExampleProviderError(providerFailure: error)
+        }
     }
 
-    func createUser(_ newUser: NewUser) async throws -> User {
-        let requestDTO = UserAPISetup.CreateUserRequestDTO(domain: newUser)
+    func createUser(_ newUser: NewUser) async throws(UserExampleProviderError) -> User {
+        do {
+            let requestDTO = UserAPISetup.CreateUserRequestDTO(domain: newUser)
 
-        let apiEndpointSetup = UserAPISetup.createUser(
-            baseURL: baseURL,
-            apiKey: apiKey,
-            createUserRequest: requestDTO
-        )
+            let apiEndpointSetup = UserAPISetup.createUser(
+                baseURL: baseURL,
+                apiKey: apiKey,
+                createUserRequest: requestDTO
+            )
 
-        let (responseData, _) = try await session.data(for: apiEndpointSetup)
-        let responseDTO = try jsonDecoder.decode(
-            UserAPISetup.UserResponseDTO.self,
-            from: responseData
-        )
+            let (responseData, _) = try await session.data(for: apiEndpointSetup)
+            let responseDTO = try jsonDecoder.decode(
+                UserAPISetup.UserResponseDTO.self,
+                from: responseData
+            )
 
-        return responseDTO.domain
+            return responseDTO.domain
+        } catch {
+            throw UserExampleProviderError(providerFailure: error)
+        }
     }
 
 }

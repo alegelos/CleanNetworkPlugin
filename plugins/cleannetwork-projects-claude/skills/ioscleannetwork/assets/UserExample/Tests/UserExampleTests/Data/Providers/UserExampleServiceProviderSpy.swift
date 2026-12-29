@@ -81,17 +81,17 @@ extension UserExampleServiceProviderSpy {
 extension UserExampleServiceProviderSpy {
 
     enum FailingMethods {
-        case user([(UserProviderSpy.MethodKey, Error)])
+        case user([(UserProviderSpy.MethodKey, UserExampleProviderError)])
 
         static func user(
             _ keys: UserProviderSpy.MethodKey...,
-            error: Error = Errors.timeout
+            error: UserExampleProviderError = .connection(URLError(.timedOut))
         ) -> Self {
             .user(keys.map { ($0, error) })
         }
 
         static func user(
-            _ failingMethods: (UserProviderSpy.MethodKey, Error)...
+            _ failingMethods: (UserProviderSpy.MethodKey, UserExampleProviderError)...
         ) -> Self {
             .user(failingMethods)
         }
@@ -101,17 +101,8 @@ extension UserExampleServiceProviderSpy {
         for failingMethod in failingMethods {
             switch failingMethod {
             case .user(let failingMethods):
-                user.failingMethods(failingMethods)
+                user.failingMethods(failingMethods.map { ($0.0, $0.1) })
             }
         }
-    }
-}
-
-// MARK: - Helping Structures
-
-extension UserExampleServiceProviderSpy {
-
-    enum Errors: Error {
-        case timeout
     }
 }

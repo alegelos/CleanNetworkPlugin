@@ -1,8 +1,9 @@
 """A bounded, auditable projection for Claude account-upload path limits.
 
 The canonical skills and their source lock stay unchanged. Only this staging
-copy renames one Swift fixture, updates its link, and flattens Kotlin source
-paths. A source-pin update requires reviewing these transformations again.
+copy renames two reviewed Swift example files, updates the fixture's link, and
+flattens Kotlin source paths. A source-pin update requires reviewing these
+transformations again.
 
 Limits: https://platform.claude.com/docs/en/manage-claude/plugins-api#upload-requirements
 """
@@ -26,13 +27,21 @@ MANIFEST = '.claude-plugin/plugin.json'
 LAYOUT = 'upload-layout.json'
 SOURCE_LOCK = 'sources.lock.json'
 REVIEWED_SOURCES = {
-    'ioscleannetwork': ('1.1.0', 'ae40d072ad7b1da9e9838236f2d245eb8c4f4d61'),
+    'ioscleannetwork': ('1.1.1', 'af5281ca4a8b696578a0142c058d6f7443b69014'),
     'androidcleannetwork': ('1.0.1', '1d363a279ff60d3c30939b95428cec77c7f001c4'),
 }
 SWIFT_FIXTURE = ('skills/ioscleannetwork/assets/UserExample/Tests/'
                  'UserExampleTests/Data/Providers/UserAPI/UserAPISetup+Json.swift')
 UPLOAD_FIXTURE = SWIFT_FIXTURE.replace('UserAPISetup+Json.swift',
                                        'UserAPISetupJson.swift')
+SWIFT_PROVIDER_FAILURE = ('skills/ioscleannetwork/assets/UserExample/Sources/'
+                          'UserExample/Data/APIs/UserExampleProviderError+ProviderFailure.swift')
+UPLOAD_PROVIDER_FAILURE = SWIFT_PROVIDER_FAILURE.replace('UserExampleProviderError+ProviderFailure.swift',
+                                                         'UserExampleProviderErrorProviderFailure.swift')
+SWIFT_RENAMES = {
+    SWIFT_FIXTURE: (UPLOAD_FIXTURE, 'rename-swift-fixture'),
+    SWIFT_PROVIDER_FAILURE: (UPLOAD_PROVIDER_FAILURE, 'rename-swift-provider-failure'),
+}
 SWIFT_GUIDE = 'skills/ioscleannetwork/references/integration.md'
 SWIFT_LINK = (b'[UserAPISetup+Json.swift](../assets/UserExample/Tests/'
               b'UserExampleTests/Data/Providers/UserAPI/UserAPISetup+Json.swift)')
@@ -75,8 +84,8 @@ def _upload_path(name):
 
 
 def _output_path(name):
-    if name == SWIFT_FIXTURE:
-        return UPLOAD_FIXTURE
+    if name in SWIFT_RENAMES:
+        return SWIFT_RENAMES[name][0]
     match = KOTLIN_SOURCE.fullmatch(name)
     return f'{match[1]}/{match[2]}' if match else name
 
@@ -124,8 +133,8 @@ def _locked_files(lock):
                     or type(entry['executable']) is not bool):
                 raise ValueError(f'Invalid upload source entry: {name}')
             result[f'{prefix}/{name}'] = entry
-    if SWIFT_FIXTURE not in result or SWIFT_GUIDE not in result:
-        raise ValueError('Reviewed Swift fixture/link source is missing')
+    if not {*SWIFT_RENAMES, SWIFT_GUIDE}.issubset(result):
+        raise ValueError('Reviewed Swift example/link source is missing')
     return result
 
 
@@ -139,8 +148,8 @@ def _rewrite_guide(data, reverse=False):
 def _transformation(source, output, entry, data):
     if source == SWIFT_GUIDE:
         reason = 'update-swift-fixture-link'
-    elif source == SWIFT_FIXTURE:
-        reason = 'rename-swift-fixture'
+    elif source in SWIFT_RENAMES:
+        reason = SWIFT_RENAMES[source][1]
     else:
         reason = 'flatten-kotlin-source-path'
     return {'source': source, 'output': output, 'reason': reason,

@@ -19,15 +19,28 @@ final class UserProviderSpy: UserProviderProtocol, @unchecked Sendable, Provider
         self.wrappedProvider = wrappedProvider
     }
 
-    func getUser(id: Int) async throws -> User {
+    func getUser(id: Int) async throws(UserExampleProviderError) -> User {
         increment(.getUser)
-        try validateFailingMethods(method: .getUser)
+        try throwPlannedFailure(for: .getUser)
         return try await wrappedProvider.getUser(id: id)
     }
 
-    func createUser(_ newUser: NewUser) async throws -> User {
+    func createUser(_ newUser: NewUser) async throws(UserExampleProviderError) -> User {
         increment(.createUser)
-        try validateFailingMethods(method: .createUser)
+        try throwPlannedFailure(for: .createUser)
         return try await wrappedProvider.createUser(newUser)
+    }
+}
+
+// MARK: - Helping Structures
+
+private extension UserProviderSpy {
+
+    func throwPlannedFailure(for method: MethodKey) throws(UserExampleProviderError) {
+        do {
+            try validateFailingMethods(method: method)
+        } catch {
+            throw UserExampleProviderError(providerFailure: error)
+        }
     }
 }

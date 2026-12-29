@@ -2,15 +2,15 @@
   "format": 1,
   "sources": [
     {
-      "commit": "ae40d072ad7b1da9e9838236f2d245eb8c4f4d61",
+      "commit": "af5281ca4a8b696578a0142c058d6f7443b69014",
       "files": {
         "SKILL.md": {
           "executable": false,
-          "sha256": "a01564bd205ca788535bf890713c4ae05017945ff561ce0a92348446f36cd96d"
+          "sha256": "069b7c4a07ed68bad2cd00ec588e2dc8c9ba9aeb03ed7c2066dd1a33a3603379"
         },
         "agents/openai.yaml": {
           "executable": false,
-          "sha256": "d86af97df648db735a8965286184783e0c4db06175c0ae771457591a79b1fbd1"
+          "sha256": "519a470c175def5f9b22ee36e2a09c4189030e5c5f059066514ba7aedeb11a89"
         },
         "assets/UserExample/Package.swift": {
           "executable": false,
@@ -34,11 +34,23 @@
         },
         "assets/UserExample/Sources/UserExample/Data/APIs/UserAPI/UserAPIProvider.swift": {
           "executable": false,
-          "sha256": "7d98e50f07d03620449d3f0b6adf0b6a1702bf3e091be8553109f765cb758af2"
+          "sha256": "78fd80f069f7e3ced833f6dd7fa88924e76abd46614b053071a19bdc0776f917"
         },
         "assets/UserExample/Sources/UserExample/Data/APIs/UserAPI/UserAPISetup.swift": {
           "executable": false,
-          "sha256": "d3a290c00eb4b3ca33028f6d564a2dd739ae0b01d25cbaffba3a895a53bab0fd"
+          "sha256": "a1686bc5ecc1270f60688aeb4af29c29e6f1d2b6d3d3a080fb4406575e1b1e21"
+        },
+        "assets/UserExample/Sources/UserExample/Data/APIs/UserExampleApiSetupProtocol.swift": {
+          "executable": false,
+          "sha256": "c9afd6aeb8a384d764e5791f5a434fbb181be9bb5c8e8ae1804f8a900d9c1b5a"
+        },
+        "assets/UserExample/Sources/UserExample/Data/APIs/UserExampleProviderError+ProviderFailure.swift": {
+          "executable": false,
+          "sha256": "83d8d43d3c255ce88d4c87b1944ea3bc39cc01249ef67e7a9ea9d7a7b4d23bef"
+        },
+        "assets/UserExample/Sources/UserExample/Domain/Errors/UserExampleProviderError.swift": {
+          "executable": false,
+          "sha256": "2722dba0a9aa38b300f2916bb2956ce9369d0e0857c0b7c3fbac93f8ab7e76fe"
         },
         "assets/UserExample/Sources/UserExample/Domain/Models/NewUser.swift": {
           "executable": false,
@@ -50,7 +62,11 @@
         },
         "assets/UserExample/Sources/UserExample/Domain/Providers/User/UserProviderProtocol.swift": {
           "executable": false,
-          "sha256": "342c5bc7033637b912aa83d742d0b082582be266ab45b529ae0fcfc608a413dd"
+          "sha256": "b0959ee0ccb817948f47bc6c89377f23c25d8b3b276a3b90a646f520cae0baf9"
+        },
+        "assets/UserExample/Tests/UserExampleTests/Data/Providers/ProviderFailureMappingTests.swift": {
+          "executable": false,
+          "sha256": "e352db3554a21357da15ea394d3620ba621a39dbbe95998fae76af2e694722c8"
         },
         "assets/UserExample/Tests/UserExampleTests/Data/Providers/UserAPI/Jsons/createUser_success.json": {
           "executable": false,
@@ -62,7 +78,7 @@
         },
         "assets/UserExample/Tests/UserExampleTests/Data/Providers/UserAPI/UserAPIProviderTests.swift": {
           "executable": false,
-          "sha256": "e71035c1061467e4e0cd94554ec7a19cf908baaf9bf12d59116e3e40d29b2edf"
+          "sha256": "5a58fbe2e19a15e8c290da565865cc8fd3e004514c0024f4c76bdcbafc9afd37"
         },
         "assets/UserExample/Tests/UserExampleTests/Data/Providers/UserAPI/UserAPISetup+Json.swift": {
           "executable": false,
@@ -70,21 +86,21 @@
         },
         "assets/UserExample/Tests/UserExampleTests/Data/Providers/UserAPI/UserProviderSpy.swift": {
           "executable": false,
-          "sha256": "8ac3ae97dc1287807fd1bb13886da135b73875666bd35697f7c30b5c315c3a52"
+          "sha256": "9ea188a7fa062902303ca401fd3cfaf8609d30383d7e4d3ea2a4886870b6dc04"
         },
         "assets/UserExample/Tests/UserExampleTests/Data/Providers/UserExampleServiceProviderSpy.swift": {
           "executable": false,
-          "sha256": "49ef77b754e6cb8ecf8339b7f46ba7e74812744a0c75aa1c4cf0cc8c256e9a20"
+          "sha256": "13b6f89df4797498cf065484dd4866c9f06d6e18ddc669fc8c7486d03d1b7402"
         },
         "references/integration.md": {
           "executable": false,
-          "sha256": "10671d3ba828c67569297929c64672e799b7fb2cfa72a8ec3bd61804d04a90fe"
+          "sha256": "da9f8fbf25c218b62e24ca5b91b2b6ebdb33926fde875ab39585e7c42633f5a5"
         }
       },
       "path": "skills/ioscleannetwork",
       "repository": "https://github.com/alegelos/iOSCleanNetwork",
       "skill": "ioscleannetwork",
-      "tag": "1.1.0"
+      "tag": "1.1.1"
     },
     {
       "commit": "1d363a279ff60d3c30939b95428cec77c7f001c4",

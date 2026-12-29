@@ -8,10 +8,20 @@ before implementing the feature.
 ## Establish the contract first
 
 1. Inspect the dependency, resolved SDK, interfaces and any existing providers.
-   This guide and the example target **1.1.0**. `failureReporting`,
-   `HttpFailure`, `.delete`, `enqueue` and `receivedRequests` require 1.1.0 or
-   later. Check other versions against the installed source. The SDK requires
-   Swift tools 6.0 and iOS 15 or later.
+   This guide and the example ship with **1.1.1** and support SDK 1.1.0.
+   `failureReporting`, `HttpFailure`, `.delete`, `enqueue` and `receivedRequests`
+   require 1.1.0 or later. Check other versions against the installed source.
+   The SDK requires Swift tools 6.0 and iOS 15 or later. `throws(<ProviderError>)`
+   uses the Swift 6.0 compiler the SDK already requires.
+   Convert existing providers whose protocols declare `throws` with no error
+   type only on explicit request. Conversion changes what callers catch.
+   Without that request, use the typed pattern only for a new `<API>`. For
+   an endpoint added to a provider with no declared error type, keep that
+   provider's style. List existing providers with no declared error type and
+   any endpoints added to them in the report. Never switch an existing
+   Setup to `<Module>ApiSetupProtocol` without a conversion request because
+   it changes failures for all its cases. This is the only exception to
+   sharing one typed provider error across the module.
 2. Establish the base URL, routing, method, path, parameters, headers, payloads,
    response fields, optionality and authentication from the API contract.
    For a migration, trace the request the host actually sends and how its
@@ -31,7 +41,9 @@ Work inside the owning source target and its unit-test target. Create missing
 `Domain` and `Data` folders directly under `<SourceRoot>`, beside any existing
 networking folder. Never put them inside that folder or create modules or
 targets for them. Reuse existing Domain models and an existing composition
-root in place. Omit composition only for an unwired migration.
+root in place. Omit composition only for an unwired migration. A migration
+that reuses a host error adds no file in `Domain/Errors/`. Omit `ResponsesDTOs/`
+when every response reuses an existing model.
 
 ```text
 <SourceRoot>/
@@ -39,19 +51,24 @@ root in place. Omit composition only for an unwired migration.
 │   ├── <Module>Configuration.swift
 │   └── <Module>Module.swift
 ├── Domain/
+│   ├── Errors/<Module>ProviderError.swift
 │   ├── Models/<Model>.swift
 │   └── Providers/<Feature>/<Feature>ProviderProtocol.swift
 └── Data/
-    └── APIs/<API>/
-        ├── <API>Setup.swift
-        ├── <API>Provider.swift
-        ├── RequestsDTOs/<Case>RequestDTO.swift
-        └── ResponsesDTOs/<Case>ResponseDTO.swift
+    └── APIs/
+        ├── <Module>ApiSetupProtocol.swift
+        ├── <ProviderError>+ProviderFailure.swift
+        └── <API>/
+            ├── <API>Setup.swift
+            ├── <API>Provider.swift
+            ├── RequestsDTOs/<Case>RequestDTO.swift
+            └── ResponsesDTOs/<Case>ResponseDTO.swift
 
 <TestRoot>/
 └── Data/
     └── Providers/
         ├── <Module>ServiceProviderSpy.swift
+        ├── ProviderFailureMappingTests.swift
         └── <API>/
             ├── <API>ProviderTests.swift
             ├── <API>Setup+Json.swift
@@ -64,13 +81,15 @@ root in place. Omit composition only for an unwired migration.
 | `<SourceRoot>` | Directory containing the module's features. Use the parent of the networking folder that owns the existing call, or of the topmost networking folder for a new call (`Sources/App/Network` gives `Sources/App`). Otherwise use the source target's directory. | `Sources/UserExample` |
 | `<TestRoot>` | Directory of that module's unit-test target | `Tests/UserExampleTests` |
 | `<Module>` | Source target name | `UserExample` |
+| `<ProviderError>` | The single typed error thrown by the module's provider protocols. New integrations create `<Module>ProviderError`. Migrations reuse the error the client throws and callers handle, creating one only if callers handle no such type (migration rule 8). | `UserExampleProviderError` |
 | `<API>` | Full backend service name plus `API`. Expand abbreviations using the project's service documentation, routing or host names. Use one Setup and provider per service, never one per endpoint. | `UserAPI` |
 | `<Feature>` | Domain capability exposed by the protocol, usually the model its methods return | `User` |
 | `<case>`, `<Case>` | Endpoint resource in lowerCamelCase and UpperCamelCase. `POST /item-details` gives `itemDetails` even for `getItemDetails`. Add a verb only when cases share a resource, as in `getUser` and `createUser`. | `createUser`, `CreateUser` |
 | `<Resource>` | Resource returned by multiple cases | `User` |
 | `<Model>` | Domain model. Create only missing models. | `User` |
 
-Derive `<Feature>ProviderProtocol`, `<API>Setup`, `<API>Provider`,
+Derive `<Module>ApiSetupProtocol`, `<Module>ProviderError`,
+`<Feature>ProviderProtocol`, `<API>Setup`, `<API>Provider`,
 `<Case>RequestDTO`, `<Case>ResponseDTO`, `<Feature>ProviderSpy` and
 `<Module>ServiceProviderSpy` from these names. Share `<Resource>ResponseDTO`
 when several cases return the same resource. The Setup argument label drops
@@ -84,46 +103,54 @@ Domain method as specified in [Tests](#tests).
 | Layer | Consumer-owned types | Responsibility |
 | --- | --- | --- |
 | Domain | `User`, `NewUser`, `UserProviderProtocol` | Feature values and capabilities |
+| Domain | `UserExampleProviderError` | The single error that provider callers receive |
+| Data | `UserExampleApiSetupProtocol` | Supply `.httpFailure` to every Setup in the module |
+| Data | `UserExampleProviderError+ProviderFailure` | Convert SDK and decoding failures to the provider error |
 | Data | `CreateUserRequestDTO` | Encode the input for the wire |
 | Data | `UserResponseDTO` | Decode the shared resource and map it with `.domain` |
 | Data | `UserAPISetup` | Build both requests for the service |
 | Data | `UserAPIProvider` | Convert inputs, execute, decode and map |
 | Composition | `UserExampleConfiguration`, `UserExampleModule` | Construct and supply the provider |
-| Tests | Provider tests, Setup extension, fixtures, feature spy and service spy | Check requests, mapping, invocations, a planned HTTP 500 and an injected spy error |
+| Tests | Provider tests, `ProviderFailureMappingTests`, Setup extension, fixtures, feature spy and service spy | Check requests, Domain and error mapping, invocations, a planned HTTP 500 and an injected spy error |
 
 ```swift
 import Foundation
 
 protocol UserProviderProtocol: Sendable {
 
-    func getUser(id: Int) async throws -> User
+    func getUser(id: Int) async throws(UserExampleProviderError) -> User
 
-    func createUser(_ newUser: NewUser) async throws -> User
+    func createUser(_ newUser: NewUser) async throws(UserExampleProviderError) -> User
 
 }
 ```
 
-Domain imports only Foundation. Use untyped `async throws` with Domain values
-or primitives on both sides. Omit an access modifier unless the host must
-expose the protocol. Keep transport types, mapping and the SDK out of Domain.
+Domain imports only Foundation. Use `async throws(<ProviderError>)` with
+Domain values or primitives on both sides. All provider protocols in a
+module throw the same type. A new integration defines the five-case
+`enum <Module>ProviderError: Error, Equatable` in `Domain/Errors/` as shown
+in [Typed provider errors](#typed-provider-errors). Omit the access modifier
+unless the host must expose the protocol. Keep SDK types and mapping out
+of Domain. Migration rule 8 allows the protocol to name the host's error.
 
 Use the host's indentation, line length, file headers and lint rules. Report
 any lint conflict and keep the pattern's folders, names and test shape.
 When sources use access-level imports, write `internal import iOSCleanNetwork`
 in sources. Use plain imports and `@testable import <Module>` in tests.
 Reuse header and API version constants in sources only, existing Domain models,
-dynamic base URL resolution and the composition root when wiring. Do not copy
-the host's network folder layout, networking type names, test framework or HTTP
-client.
+the error callers handle today, dynamic base URL resolution and the composition
+root when wiring. Apart from these exceptions, do not copy the host's network
+folder layout, networking type names, test framework or HTTP client.
 
 ## Construct requests with ApiSetupProtocol
 
 Declare one `enum <API>Setup` per backend service. Give each endpoint one case
 taking `baseURL: URL`, credentials as primitives (`String` or `String?` with
 the project's labels), path parameters and, for a body, the request DTO, in
-that order. Put conformance in a separate `extension <API>Setup: ApiSetupProtocol`.
-Implement the first six members in the order shown. The SDK supplies no
-request builder. Overriding `failureReporting` is optional.
+that order. Put conformance in a separate
+`extension <API>Setup: <Module>ApiSetupProtocol`. Implement the first six
+members in the order shown. The SDK supplies no request builder. Never declare
+`failureReporting` in a Setup. The module protocol supplies it for all cases.
 
 | Property | Type and accessor | Meaning |
 | --- | --- | --- |
@@ -133,7 +160,7 @@ request builder. Overriding `failureReporting` is optional.
 | `headers` | `[String: String] { get throws }` | Header values. Access with `try` when needed |
 | `body` | `Data? { get }` | Already encoded optional request body. This getter cannot throw |
 | `queryItems` | `[URLQueryItem] { get }` | Parameters incorporated by the setup's own builder |
-| `failureReporting` | `HttpFailureReporting { get }` | Protocol requirement with a default of `.apiErrors`. Override with `.httpFailure` for response details. |
+| `failureReporting` | `HttpFailureReporting { get }` | The SDK defaults to `.apiErrors`. `<Module>ApiSetupProtocol` provides `.httpFailure` once for the module. Never declare this property in a Setup. |
 
 `HttpMethod` supports `.get`, `.post`, `.put`, `.patch` and `.delete`, with uppercase raw values. There is no `.head`. If the requested API needs another method, surface this compatibility requirement and agree on an explicit approach. Do not generate nonexistent enum cases or silently substitute a method.
 
@@ -178,12 +205,15 @@ Nest each DTO in `extension <API>Setup` in its own file. Requests conform to
 and [UserResponseDTO.swift](../assets/UserExample/Sources/UserExample/Data/APIs/UserAPI/ResponsesDTOs/UserResponseDTO.swift).
 When any property name differs from its JSON key, declare explicit `CodingKeys`
 listing every property of that type. Never configure a key strategy on either
-the encoder or decoder.
+the encoder or decoder for DTOs. Only `existingModelJSONDecoder` for a
+reused model in migration rule 5 may use a key strategy.
 
 For nested JSON objects at any depth, declare every helper directly inside
 the outer request or response DTO. Give them a `DTO` suffix, as siblings in
 that file. Never put them in their own files, nest them inside one another or
 use a project type as a DTO property, even if it is already `Decodable`.
+[Migration rule 5](#migrating-an-endpoint-the-host-already-calls) allows a
+provider to return an existing model without a response DTO.
 
 Only a Domain model input gets `init(domain:)` under `// MARK: - Helping Structures`.
 Use the memberwise initializer for primitives. Put `var domain` under
@@ -264,7 +294,7 @@ private extension ItemAPISetup.ItemResponseDTO.PriceDTO {
 }
 ```
 
-Finish the provider method with `return try responseDTO.domain` in this case.
+End the provider method's `do` block with `return try responseDTO.domain` in this case.
 
 ## Execute, decode and map in the provider
 
@@ -290,29 +320,135 @@ Follow this sequence and variable names from
 [UserAPIProvider.swift](../assets/UserExample/Sources/UserExample/Data/APIs/UserAPI/UserAPIProvider.swift).
 
 ```swift
-let requestDTO = UserAPISetup.CreateUserRequestDTO(domain: newUser)
-let apiEndpointSetup = UserAPISetup.createUser(
-    baseURL: baseURL,
-    apiKey: apiKey,
-    createUserRequest: requestDTO
-)
-let (responseData, _) = try await session.data(for: apiEndpointSetup)
-let responseDTO = try jsonDecoder.decode(UserAPISetup.UserResponseDTO.self, from: responseData)
-return responseDTO.domain
+func createUser(_ newUser: NewUser) async throws(UserExampleProviderError) -> User {
+    do {
+        let requestDTO = UserAPISetup.CreateUserRequestDTO(domain: newUser)
+        let apiEndpointSetup = UserAPISetup.createUser(
+            baseURL: baseURL,
+            apiKey: apiKey,
+            createUserRequest: requestDTO
+        )
+        let (responseData, _) = try await session.data(for: apiEndpointSetup)
+        let responseDTO = try jsonDecoder.decode(UserAPISetup.UserResponseDTO.self, from: responseData)
+        return responseDTO.domain
+    } catch {
+        throw UserExampleProviderError(providerFailure: error)
+    }
+}
 ```
 
 For primitive inputs use the memberwise initializer. Omit `requestDTO` for
 bodyless calls. Configure the injected decoder only for date or data formats
-the API requires. Express JSON names in `CodingKeys`. Map every element for a
-collection and use `try` for a throwing mapper. Follow the documented contract
-for empty or differently shaped successes. Propagate errors without translation,
-logging or provider retries.
+the API requires. `jsonDecoder` never gets a key strategy. It decodes DTOs
+and, only when the host's decoder has no settings, a reused model. Express
+JSON names in `CodingKeys`. Map every element for a collection and use `try`
+for a throwing mapper. Follow the documented contract for empty or differently
+shaped successes. Wrap the entire method body in one `do`/`catch`. Convert
+errors only in that catch by calling `<ProviderError>(providerFailure:)`.
+Do not log, retry or branch on the error in the provider.
 
 Use `URLSession` in production and `MockedURLSession` in tests. Never implement
 a custom session for this pattern or layer one over a host HTTP client.
 Keep `@unchecked Sendable` on the test doubles only. The SDK's `ApiProvider`
 protocol exposes read-only `baseURL: URL` and `session: NetworkSessionProtocol`.
 It supplies no implementation and the pattern does not adopt it.
+
+## Typed provider errors
+
+### One error per module
+
+```swift
+import Foundation
+
+enum UserExampleProviderError: Error, Equatable {
+    case httpFailure(statusCode: Int, body: Data)
+    case connection(URLError)
+    case invalidRequest
+    case invalidResponse
+    case unexpected
+}
+```
+
+- All feature protocols in the module throw this one error. A new integration
+  creates `<Module>ProviderError` in `Domain/Errors/`. Match the protocol's
+  access level. Import only Foundation and keep SDK types out of the error.
+- In a migration, reuse the concrete error the client throws and callers
+  handle, even if the client does not declare `throws(T)`. Leave it in place.
+  Create an error only if callers handle no such type. See
+  [migration rule 8](#migrating-an-endpoint-the-host-already-calls).
+
+### One reporting policy per module
+
+```swift
+import Foundation
+import iOSCleanNetwork
+
+protocol UserExampleApiSetupProtocol: ApiSetupProtocol {}
+
+extension UserExampleApiSetupProtocol {
+
+    var failureReporting: HttpFailureReporting {
+        .httpFailure
+    }
+
+}
+```
+
+- Declare `<Module>ApiSetupProtocol` once in `Data/APIs/` beside the service
+  directories. Every Setup conforms to it and never declares `failureReporting`.
+- Swift selects the more specific default implementation even when a session
+  reads the property through `any ApiSetupProtocol`. A Setup conforming
+  directly to `ApiSetupProtocol` gets `.apiErrors` and loses the status and
+  body. That still compiles. The [status 500 test](#provider-tests) detects it.
+
+### One conversion initializer
+
+```swift
+import Foundation
+import iOSCleanNetwork
+
+extension UserExampleProviderError {
+
+    init(providerFailure error: any Error) {
+        switch error {
+        case let providerError as UserExampleProviderError:
+            self = providerError
+        case let httpFailure as HttpFailure:
+            self = .httpFailure(statusCode: httpFailure.statusCode, body: httpFailure.body)
+        case let urlError as URLError:
+            self = .connection(urlError)
+        case ApiErrors.invalidUrl:
+            self = .invalidRequest
+        case ApiErrors.undefined:
+            self = .invalidResponse
+        case is DecodingError:
+            self = .invalidResponse
+        default:
+            self = .unexpected
+        }
+    }
+
+}
+```
+
+- `Data/APIs/<ProviderError>+ProviderFailure.swift` is the only place that
+  converts `HttpFailure`, `ApiErrors`, `DecodingError` and `URLError`. It belongs
+  in Data because it uses SDK types. The Setup can still throw
+  `ApiErrors.invalidUrl` and the mapping tests can supply these inputs.
+- Keep the switch flat. Each branch has one result and its own test. Pass
+  an existing `<ProviderError>` through unchanged, including a planned spy
+  failure or an error already thrown by the provider.
+- With `.httpFailure` the adapter throws `ApiErrors.undefined` only for a
+  non-HTTP response, which maps to `.invalidResponse`. Request construction
+  can throw `ApiErrors.invalidUrl`, which maps to `.invalidRequest`.
+- In a new integration the default branch maps other errors to `.unexpected`,
+  including other `ApiErrors` and a throwing `.domain` mapper's `MappingError`.
+  Add a distinct case only if a caller needs it. Add a branch here and a
+  corresponding `ProviderFailureMappingTests` test. Migration rule 8 defines
+  the fallback for a reused error.
+
+A provider method that calls the SDK without the `catch` does not compile.
+Its declared `throws(<ProviderError>)` cannot propagate `any Error`.
 
 ## What the real URLSession adapter validates
 
@@ -341,6 +477,10 @@ to `.serverError` without losing the actual status. The public
 `HttpFailure(response:body:)` initializer derives both codes from the response
 and maps a success status to `.undefined`. Its description includes only the
 status and byte count. Avoid logging the response or body.
+
+The integration pattern selects this mode through `<Module>ApiSetupProtocol`.
+Every provider receives `HttpFailure` for non-2xx HTTP responses and converts
+it to the module's typed error.
 
 In this mode, the only `ApiErrors` value the adapter itself throws is
 `.undefined` for a non-HTTP response. In both modes request construction and
@@ -378,14 +518,14 @@ callers on the old path omits wiring.
 ## Tests
 
 Use XCTest for every integration, including projects with other test frameworks.
-Under `<TestRoot>/Data/Providers/`, create the service spy and one directory
-per API containing the provider tests, the test-only Setup extension, the
-feature spy and `Jsons/<case>_<outcome>.json`. Use plain `import XCTest` and
-`import iOSCleanNetworkTesting` where needed and `@testable import <Module>`.
-The provider test file also imports `iOSCleanNetwork` before
-`iOSCleanNetworkTesting` to name `ApiErrors`. The module is available through
-the target under test and the testing product. Keep the existing test target
-dependencies.
+Under `<TestRoot>/Data/Providers/`, create the service spy and
+[ProviderFailureMappingTests.swift](../assets/UserExample/Tests/UserExampleTests/Data/Providers/ProviderFailureMappingTests.swift)
+once per module. Add one directory per API containing the provider tests,
+the test-only Setup extension, the feature spy and `Jsons/<case>_<outcome>.json`.
+Use plain imports, `XCTest` for test cases and `@testable import <Module>`.
+Of the two SDK products, `<API>ProviderTests` imports only `iOSCleanNetworkTesting`.
+`ProviderFailureMappingTests` imports `iOSCleanNetwork`. Keep the existing
+test target dependencies.
 
 ### Provider tests
 
@@ -411,8 +551,12 @@ in `catch`.
 | One per Setup case | `test_<case>Setup_builds<Endpoint>EndpointWith<Credential>Authorization` | Evaluate `try setup.request` with values present. Assert absolute URL including query, method, every header and body, including absence where applicable. |
 | One per distinct optional value controlling a header, query item or field | `test_<case>Setup_omits<Element>Without<Value>` | Use the first case carrying it. Omit the value and assert the element is absent. |
 | One per protocol method | `test_<method>_returns…FromFixture` | Call through `service.<feature>`. Compare the complete Domain value. Compare `session.receivedRequests` with the one request that the Setup case builds from the same inputs. For a case with a body, also compare `session.receivedRequests.first?.httpBody` with the bytes the Setup test expects, because `URLRequest ==` ignores the body. A bodyless case adds no body assert. A failure that prints the same URL on both sides means the method or a header differs. Call `assertExpectedInvocations`. |
-| One total, for the first protocol method | `test_<method>_throwsServerErrorForStatus500` | Plan `session.enqueue(.status(500))`, fail on success, assert the error the call throws for status 500 (`ApiErrors.serverError` by default, or the `HttpFailure` whose `statusCode` is 500 when that Setup uses `.httpFailure`), one received request with the endpoint URL, and the invocation. |
-| One total, for the first protocol method | `test_<method>_throwsInjectedErrorBeforeReachingProvider` | Queue a spy failure, fail on success, assert the injected error, no received request, and the invocation. |
+| One total, for the first protocol method | `test_<method>_throwsServerErrorForStatus500` | Plan `session.enqueue(.status(500, body: …))` with a small JSON body. Fail on success. Assert the exact `<ProviderError>` mapped from that status and body, one received request with the endpoint URL, and the invocation. This detects a Setup conforming directly to `ApiSetupProtocol`. |
+| One total, for the first protocol method | `test_<method>_throwsInjectedErrorBeforeReachingProvider` | Queue a `<ProviderError>` through the spy. The default is the mapped connection timeout. Fail on success. Assert the exact error, no received request and the invocation. |
+| One per mapping outcome in `ProviderFailureMappingTests` | `test_providerFailure_maps<Input>To<Case>` or `test_providerFailure_keeps<What>` for unchanged values | Test each initializer branch and each result of decoding an error body, including both readable and unreadable bodies. |
+
+If `<ProviderError>` does not conform to `Equatable`, use `guard case` and
+check associated values in the mapping, status 500 and injected failure tests.
 
 Derive `<Endpoint>` from the path (`users/{id}` gives `User`, `users` gives
 `Users`) and `<Credential>` from the authorization credential (`APIKey`).
@@ -568,12 +712,13 @@ There is no live request.
 | Fixture decoding and mapping | Inject `MockedURLSession` into the real provider and assert Domain values, the received request and calls | [UserAPIProviderTests.swift](../assets/UserExample/Tests/UserExampleTests/Data/Providers/UserAPI/UserAPIProviderTests.swift) |
 | Request construction | Evaluate `try setup.request`. Check URL, query, method, headers and body (nil, exact bytes or a dictionary as above). | [UserAPIProviderTests.swift](../assets/UserExample/Tests/UserExampleTests/Data/Providers/UserAPI/UserAPIProviderTests.swift) |
 | Malformed responses, mapping failures or transport errors | Only on explicit request, supply controlled bytes with `enqueue(.status(200, body: data))` or a transport error with `enqueue(.failure(error))`. | A spy failure occurs before forwarding. A planned session status exercises the real provider and SDK validation. |
-| HTTP validation and retry | Plan `enqueue(.status(500))` by default. Only on explicit request, test other statuses, token policy or retries, for example with `enqueue(.status(401), .status(200))`. | Use `receivedRequests` to check attempts and rebuilt authorization when testing retry. |
+| HTTP validation and retry | Plan `enqueue(.status(500, body: …))` with a JSON body by default. Only on explicit request, test other statuses, token policy or retries, for example with `enqueue(.status(401), .status(200))`. | Use `receivedRequests` to check attempts and rebuilt authorization when testing retry. |
 
-These are all the tests to add by default. Do not add separate Setup or spy
-tests, custom sessions, live calls, or other test files. If explicitly asked
-to test retry, cover initial success, one unauthorized then success, repeated
-unauthorized, other errors and refresh failure.
+The provider tests and `ProviderFailureMappingTests` are the complete default
+suite. Do not add separate Setup or spy tests, custom sessions, live calls,
+or other test files. If explicitly asked to test retry, cover initial success,
+one unauthorized then success, repeated unauthorized, other errors and
+refresh failure.
 
 ## Provider spy and service spy
 
@@ -592,8 +737,11 @@ var invocationsCount: [MethodKey: Int] = [:]
 var failingMethos: [(method: MethodKey, error: any Error)] = []
 ```
 
-Each method calls `increment(...)`, then `try validateFailingMethods(method: ...)`,
-then forwards to the wrapped provider. A failed call still counts.
+Each method declares `throws(<ProviderError>)`, calls `increment(...)`, then
+`try throwPlannedFailure(for: …)` and forwards to the wrapped provider.
+The private helper calls `try validateFailingMethods(method: …)` in a
+`do` block and converts any failure with `<ProviderError>(providerFailure:)`
+in its `catch`. A failed call still counts.
 `failingMethods(_:)` appends failures. Validation removes and throws the first
 matching failure in FIFO order per method, skipping entries for other methods.
 `resetInvocationsCount()` clears counts alone.
@@ -603,8 +751,10 @@ wraps each provider in its feature spy and exposes it as a property, for
 example `let user: UserProviderSpy`. Call `try await service.user.getUser(id: 7)`.
 The service spy adopts no provider protocols and forwards no Domain methods.
 Two providers can therefore expose the same method signature and track calls
-independently. Keep `resetAllCounters()`, `failingMethods(_:)` and the
-`Errors.timeout` default.
+independently. Keep `resetAllCounters()` and `failingMethods(_:)`.
+`FailingMethods` accepts only `<ProviderError>` and defaults to the error
+mapped from `URLError(.timedOut)`. Use `.map { ($0.0, $0.1) }` to pass the
+typed tuples to the SDK's `(MethodKey, Error)` interface.
 
 Call `service.assertExpectedInvocations` from XCTest. Never call the feature
 spy's SDK assertion there because it records Swift Testing issues. The service
@@ -659,24 +809,64 @@ spy and inject `service.<feature>`. Do not add those tests during integration.
    the endpoint path. In `setUpWithError` use the simplest test environment
    (sandbox without routing options), resolve the same way and assert the
    actual expected absolute URL as a literal in the request test.
-5. Return the existing Domain model. Create a fresh response DTO mirroring
-   every field and its optionality as decoded today, without extra wire
-   fields. Use nested DTOs, `CodingKeys` where needed and `.domain` even for
-   models already conforming to `Decodable`. Create a fresh request DTO for
-   every body even if a request type already exists.
+5. Return the existing Domain model. Reuse it as the response type, with no
+   response DTO and no `.domain`, only when all of these hold: it already
+   conforms to `Decodable`, the host decodes it from this same response today,
+   and a DTO would copy every property one to one, with the same types and
+   optionality and no default, conversion, validation, dropped or extra field.
+   Decode it exactly as the host does today. If the host uses a
+   `JSONDecoder()` with no settings, decode it with `jsonDecoder`. If it sets
+   a key or date strategy, copy those settings into a private
+   `existingModelJSONDecoder` helper in the provider file and use it only for
+   reused models; never take a decoder object from the host. `jsonDecoder`
+   never gets a key strategy. It decodes DTOs and, only when the host's
+   decoder has no settings, a reused model. Keep it in the initializer even
+   when no method uses it. Give every property a value in the fixture,
+   because a wrong key strategy decodes optionals as `nil` without throwing.
+   A migration where every response reuses a model has no `ResponsesDTOs/`
+   folder. In every other case create a fresh response DTO
+   mirroring every field and its optionality as decoded today, without extra
+   wire fields, with nested DTOs, `CodingKeys` where needed and `.domain`.
+   Never add `Decodable` to a model, or create a `Decodable` model, to skip a
+   DTO. Create a fresh request DTO for every body even if a request type
+   already exists.
 6. Keep the method name. Replace a request-object parameter with the named
    primitives or Domain values it contains (`getItemDetails(request:)` becomes
    `getItemDetails(id:)`).
 7. Use exactly the new-integration tests below. Do not add parity tests.
-8. Always compare how current callers handle failures with the guide's HTTP
-   status table, including their retry decisions and use of error bodies.
+8. `<ProviderError>` is the concrete error type the existing client throws
+   and its callers catch or switch over, whether or not the client declares
+   `throws(T)`. Name it in the protocol. Never create `<Module>ProviderError`
+   or edit the host's error. It is the only host networking type a Domain
+   protocol may name. If callers handle no such type, create
+   `<Module>ProviderError` as in a new integration. If the module's provider
+   protocols already throw a `<ProviderError>`, keep that one and report the
+   difference.
+   Read how the existing client turns statuses, error bodies and transport
+   failures into that error, and how its callers retry. Reproduce each
+   outcome in `<ProviderError>(providerFailure:)`. That extension, in
+   `Data/APIs/<ProviderError>+ProviderFailure.swift`, is the only thing the
+   pattern adds to a host type: it adds no case and changes no host file.
+   The initializer starts with the branch that passes a `<ProviderError>`
+   through and ends with a `default`. Send every input the client never
+   produced, such as a request that cannot be built, a mapper error and the
+   `default` branch, to the case the client uses for a response it cannot
+   read or, if it has none, to its most generic failure case.
+   Decode an error body with a private `Decodable` struct with the `DTO`
+   suffix under `// MARK: - Helping Structures` in that same file, using a
+   plain `JSONDecoder()` and `CodingKeys` for every key the client reads
+   through a key strategy. It is not a response DTO and never goes in
+   `ResponsesDTOs/`.
+   `ProviderFailureMappingTests` has one test per outcome: every branch,
+   plus each result an error body can give (decoded and not decodable).
+   This comparison of outcomes and retry decisions is the one rules 9 and 10
+   refer to. Report every outcome you cannot reproduce and every input you
+   sent to the fallback case.
 9. Keep production callers on the old path for a proof of concept or without
-   an explicit replacement request. From 1.1.0 a Setup can set `failureReporting`
-   to `.httpFailure`, and `data(for:)` then throws `HttpFailure` with the status
-   code, the body and the response. Without it, 408, 409, 413, 422 and 429 all
-   reach callers as `ApiErrors.undefined`. When callers need the status or the
-   error body, say so and ask where that mapping lives before switching them.
-   Switch callers only on explicit request and a successful comparison.
+   an explicit replacement request. Switch callers only on explicit request
+   and after the comparison of rule 8 shows that no outcome they depend on
+   is lost. The protocol throws the callers' own error type, so a switched
+   caller keeps its error handling.
 10. If production code does not construct the provider, it is unwired. Add
     no `Composition` folder, leave the existing root alone and add a doc
     comment on the provider describing its unwired state and the comparison
@@ -684,6 +874,46 @@ spy and inject `service.<feature>`. Do not add those tests during integration.
 11. Leave other manifests and project files for the same module untouched.
     Do not register files in distribution projects or podspecs missing the
     dependency. Report those gaps and any newer SDK toolchain requirement.
+
+For rule 5, the host already decodes a `Decodable` `Product` with the same
+fields as the response using a snake-case decoder. Callers handle `ShopNetworkError`.
+
+```swift
+func getProduct(id: Int) async throws(ShopNetworkError) -> Product {
+    do {
+        let apiEndpointSetup = ProductAPISetup.product(
+            baseURL: baseURL,
+            apiKey: apiKey,
+            id: id
+        )
+
+        let (responseData, _) = try await session.data(for: apiEndpointSetup)
+
+        return try existingModelJSONDecoder.decode(Product.self, from: responseData)
+    } catch {
+        throw ShopNetworkError(providerFailure: error)
+    }
+}
+
+// MARK: - Helping Structures
+
+private extension ProductAPIProvider {
+
+    // Same settings as the decoder the host uses for Product today.
+    var existingModelJSONDecoder: JSONDecoder {
+        let jsonDecoder = JSONDecoder()
+        jsonDecoder.keyDecodingStrategy = .convertFromSnakeCase
+        return jsonDecoder
+    }
+
+}
+```
+
+If the host uses an unconfigured `JSONDecoder()`, omit the helper and decode
+with `jsonDecoder`. This example assumes a stored `baseURL`. If rule 4 also
+applies, pass `baseURL: try baseURL` and put both helpers in the same
+`private extension`. Only `existingModelJSONDecoder` may use a key strategy.
+Do not set one for DTOs, `jsonDecoder` or the error body in rule 8.
 
 For rule 4, append this helper to the provider file. Pass `baseURL: try baseURL`
 when constructing each Setup case.
@@ -723,8 +953,9 @@ swift test --triple "$(uname -m)-apple-macosx14.0"
 IOS_CLEAN_NETWORK_PATH="$SDK_ROOT" swift test --triple "$(uname -m)-apple-macosx14.0"
 ```
 
-Expect six XCTest cases covering two requests, two fixture mappings with
-recorded requests, a planned HTTP 500 and a failure injected by the spy.
+Expect thirteen XCTest cases covering two requests, two fixture mappings
+with recorded requests, a planned HTTP 500 with its body, one failure
+injected by the spy and seven provider error mapping outcomes.
 If Command Line Tools select an older deployment target for a dependency,
 prefix the command with
 `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` to use full Xcode.
