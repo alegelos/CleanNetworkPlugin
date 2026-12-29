@@ -26,8 +26,9 @@ then install `cleannetwork@cleannetwork-tools` with `codex plugin add`.
 
 The plugin contains instructions, examples and tests. It does not install SDK
 dependencies, change your architecture or connect to external services. The
-SDK guide baselines are iOS 1.0.5 and Android 1.0.1; check your resolved SDK version
-before generating an integration.
+SDK guide baselines are iOS 1.1.0 and Android 1.0.1. The Swift example and
+its request and error tests require iOSCleanNetwork 1.1.0 or later. Check your
+resolved SDK version before generating an integration.
 
 Installing the plugin loads its instructions and files. Running an example's
 build commands downloads public development dependencies from the sources in

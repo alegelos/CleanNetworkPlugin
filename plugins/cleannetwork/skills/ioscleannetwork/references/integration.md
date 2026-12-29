@@ -8,9 +8,10 @@ before implementing the feature.
 ## Establish the contract first
 
 1. Inspect the dependency, resolved SDK, interfaces and any existing providers.
-   This guide targets **1.0.5**. The public API is unchanged since **1.0.4**,
-   so the example still starts at `from: "1.0.4"`. Check other versions against
-   the installed source. The SDK requires Swift tools 6.2 and iOS 15 or later.
+   This guide and the example target **1.1.0**. `failureReporting`,
+   `HttpFailure`, `.delete`, `enqueue` and `receivedRequests` require 1.1.0 or
+   later. Check other versions against the installed source. The SDK requires
+   Swift tools 6.0 and iOS 15 or later.
 2. Establish the base URL, routing, method, path, parameters, headers, payloads,
    response fields, optionality and authentication from the API contract.
    For a migration, trace the request the host actually sends and how its
@@ -76,8 +77,8 @@ when several cases return the same resource. The Setup argument label drops
 `DTO` and starts lowercase (`createUserRequest: CreateUserRequestDTO`).
 Use `<case>_<outcome>.json`, for example `getUser_success.json`.
 
-The service spy takes `init(<feature>Provider:)` and has one `.<feature>(...)`
-case per provider. Derive test names from the case, endpoint, credential and
+The service spy takes `init(<feature>Provider:)`, exposes `let <feature>` and
+has one `.<feature>(...)` case per provider. Derive test names from the case, endpoint, credential and
 Domain method as specified in [Tests](#tests).
 
 | Layer | Consumer-owned types | Responsibility |
@@ -88,7 +89,7 @@ Domain method as specified in [Tests](#tests).
 | Data | `UserAPISetup` | Build both requests for the service |
 | Data | `UserAPIProvider` | Convert inputs, execute, decode and map |
 | Composition | `UserExampleConfiguration`, `UserExampleModule` | Construct and supply the provider |
-| Tests | Provider tests, Setup extension, fixtures, feature spy and service spy | Check requests, mapping, invocations and injected errors |
+| Tests | Provider tests, Setup extension, fixtures, feature spy and service spy | Check requests, mapping, invocations, a planned HTTP 500 and an injected spy error |
 
 ```swift
 import Foundation
@@ -121,9 +122,10 @@ Declare one `enum <API>Setup` per backend service. Give each endpoint one case
 taking `baseURL: URL`, credentials as primitives (`String` or `String?` with
 the project's labels), path parameters and, for a body, the request DTO, in
 that order. Put conformance in a separate `extension <API>Setup: ApiSetupProtocol`.
-Implement these six members in the order shown. The SDK supplies no builder.
+Implement the first six members in the order shown. The SDK supplies no
+request builder. Overriding `failureReporting` is optional.
 
-| Property | Required type and accessor | Meaning |
+| Property | Type and accessor | Meaning |
 | --- | --- | --- |
 | `request` | `URLRequest { get throws }` | Fully constructed request |
 | `path` | `String { get }` | Endpoint path used by the setup's own builder |
@@ -131,8 +133,9 @@ Implement these six members in the order shown. The SDK supplies no builder.
 | `headers` | `[String: String] { get throws }` | Header values. Access with `try` when needed |
 | `body` | `Data? { get }` | Already encoded optional request body. This getter cannot throw |
 | `queryItems` | `[URLQueryItem] { get }` | Parameters incorporated by the setup's own builder |
+| `failureReporting` | `HttpFailureReporting { get }` | Protocol requirement with a default of `.apiErrors`. Override with `.httpFailure` for response details. |
 
-`HttpMethod` has exactly `.get`, `.post`, `.put` and `.patch`, with their uppercase raw values. This API has no `.delete` or `.head`. If the requested API needs another method, surface this compatibility requirement and agree on an explicit approach. Do not generate nonexistent enum cases or silently substitute a method.
+`HttpMethod` supports `.get`, `.post`, `.put`, `.patch` and `.delete`, with uppercase raw values. There is no `.head`. If the requested API needs another method, surface this compatibility requirement and agree on an explicit approach. Do not generate nonexistent enum cases or silently substitute a method.
 
 Copy `request` from [UserAPISetup.swift](../assets/UserExample/Sources/UserExample/Data/APIs/UserAPI/UserAPISetup.swift).
 Change only the switch extracting `baseURL` to cover the service's cases.
@@ -313,7 +316,7 @@ It supplies no implementation and the pattern does not adopt it.
 
 ## What the real URLSession adapter validates
 
-The SDK's `URLSession` conformance evaluates `try setup.request`, performs the request and validates the resulting HTTP response. It returns data for status codes `200..<300` and maps all other responses to errors as shown below.
+The SDK's `URLSession` conformance evaluates `try setup.request`, performs the request and validates the resulting HTTP response. Both reporting modes return the original data and response for `200..<300`. The table shows the default `.apiErrors` mapping.
 
 | Response | Error |
 | --- | --- |
@@ -325,13 +328,24 @@ The SDK's `URLSession` conformance evaluates `try setup.request`, performs the r
 | 500..<600 | `ApiErrors.serverError` |
 | Other non-2xx status | `ApiErrors.undefined` |
 
-The adapter discards the body on failure. In particular **408, 409, 413, 422
-and 429** all reach the caller as `ApiErrors.undefined`. Even distinct 5xx
-statuses collapse into one error. Account for lost distinctions in the
-[migration comparison and wiring decision](#migrating-an-endpoint-the-host-already-calls).
-Transport and request-construction errors propagate. The adapter does not
-decode JSON or convert every network error into `ApiErrors`. Protocol
-conformance alone does not install this validator.
+In the default mode, the adapter discards the error body. Statuses **408,
+409, 413, 422 and 429** all reach the caller as `ApiErrors.undefined`, and all
+5xx responses become `ApiErrors.serverError`.
+
+A Setup can opt into `var failureReporting: HttpFailureReporting { .httpFailure }`.
+Every non-2xx HTTP response then throws `HttpFailure`. Its `statusCode` is the
+exact code, `body` contains the bytes received (empty if absent), `response`
+is the original `HTTPURLResponse` with its URL and headers, and `apiError`
+is the value from the table. For example, 422 maps to `.undefined` and 501
+to `.serverError` without losing the actual status. The public
+`HttpFailure(response:body:)` initializer derives both codes from the response
+and maps a success status to `.undefined`. Its description includes only the
+status and byte count. Avoid logging the response or body.
+
+In this mode, the only `ApiErrors` value the adapter itself throws is
+`.undefined` for a non-HTTP response. In both modes request construction and
+transport errors propagate unchanged. A custom session decides how to honor
+`failureReporting`. See the [migration comparison and wiring decision](#migrating-an-endpoint-the-host-already-calls).
 
 ## Optional authentication and one retry
 
@@ -343,10 +357,10 @@ Both SDK implementations of `dataWithUnauthorizedRefreshRetry(apiAccessProvider:
 
 1. Obtain a token with the default policy and pass it into `buildEndpoint`.
 2. Execute the resulting setup.
-3. On `ApiErrors.unauthorized` from that initial attempt, obtain a token with `.forceRefresh`, rebuild the endpoint with the new token and execute once more.
+3. On `ApiErrors.unauthorized` or an `HttpFailure` with status 401 from that initial attempt, obtain a token with `.forceRefresh`, rebuild the endpoint with the new token and execute once more.
 4. Propagate errors from the second attempt. There is no third attempt or general retry/backoff mechanism.
 
-The initial `do` block includes token acquisition, so an initial `ApiErrors.unauthorized` thrown by the gateway also enters this refresh path. Other errors propagate immediately. The closure is nonthrowing. Perform throwing payload preparation before passing it. Read the closure's token argument when building headers so the retry cannot reuse a captured stale token. Do not add this helper to an unauthenticated endpoint merely to match an example.
+The initial `do` block includes token acquisition, so either form of unauthorized error from the gateway also enters this refresh path. Other errors propagate immediately. The closure is nonthrowing. Perform throwing payload preparation before passing it. Read the closure's token argument when building headers so the retry cannot reuse a captured stale token. Do not add this helper to an unauthenticated endpoint merely to match an example.
 
 ## Composition
 
@@ -368,23 +382,37 @@ Under `<TestRoot>/Data/Providers/`, create the service spy and one directory
 per API containing the provider tests, the test-only Setup extension, the
 feature spy and `Jsons/<case>_<outcome>.json`. Use plain `import XCTest` and
 `import iOSCleanNetworkTesting` where needed and `@testable import <Module>`.
-The test target does not need a direct runtime import for this pattern.
+The provider test file also imports `iOSCleanNetwork` before
+`iOSCleanNetworkTesting` to name `ApiErrors`. The module is available through
+the target under test and the testing product. Keep the existing test target
+dependencies.
 
 ### Provider tests
 
-Use one `<API>ProviderTests: XCTestCase`. In `setUpWithError` call
-`try super.setUpWithError()`, establish the base URL in the same way the
-provider receives it, create the real provider with `MockedURLSession()` and
-wrap it in `<Module>ServiceProviderSpy`. Clear test state in `tearDown` and
-call `super.tearDown()`. Use `// Given`, `// When` and `// Then`, combining
-the last two as `// When / Then` for the error test.
+Use one `<API>ProviderTests: XCTestCase` per API. In `setUpWithError` call
+`try super.setUpWithError()` and establish the base URL as the provider
+receives it. Store a `MockedURLSession()` in a test property, pass it to the
+real provider and wrap the provider in `<Module>ServiceProviderSpy`. Clear
+the base URL, session and service in `tearDown`, then call `super.tearDown()`.
+
+For multiple providers, repeat `setUpWithError` in each class without a shared
+setup helper. Build **all** real providers and pass them to the service spy.
+Only the provider under test receives the stored session. Give every other
+provider a fresh `MockedURLSession()`. Store only the current API's base URL
+as a test property. Keep the other base URLs local to `setUpWithError`.
+
+Use `// Given`, `// When` and `// Then`. For both error tests start Given with
+`service.resetAllCounters()`, use `// When / Then`, call through
+`service.<feature>` inside `do`, use `XCTFail` on success and put the assertions
+in `catch`.
 
 | Count | Test name | Required check |
 | --- | --- | --- |
 | One per Setup case | `test_<case>Setup_builds<Endpoint>EndpointWith<Credential>Authorization` | Evaluate `try setup.request` with values present. Assert absolute URL including query, method, every header and body, including absence where applicable. |
 | One per distinct optional value controlling a header, query item or field | `test_<case>Setup_omits<Element>Without<Value>` | Use the first case carrying it. Omit the value and assert the element is absent. |
-| One per protocol method | `test_<method>_returns…FromFixture` | Call through the service spy. Compare the complete Domain value and call `assertExpectedInvocations`. |
-| One total, for the first protocol method | `test_<method>_throwsInjectedError` | Queue a failure, fail on success and check the invocation when it throws. |
+| One per protocol method | `test_<method>_returns…FromFixture` | Call through `service.<feature>`. Compare the complete Domain value. Compare `session.receivedRequests` with the one request that the Setup case builds from the same inputs. For a case with a body, also compare `session.receivedRequests.first?.httpBody` with the bytes the Setup test expects, because `URLRequest ==` ignores the body. A bodyless case adds no body assert. A failure that prints the same URL on both sides means the method or a header differs. Call `assertExpectedInvocations`. |
+| One total, for the first protocol method | `test_<method>_throwsServerErrorForStatus500` | Plan `session.enqueue(.status(500))`, fail on success, assert the error the call throws for status 500 (`ApiErrors.serverError` by default, or the `HttpFailure` whose `statusCode` is 500 when that Setup uses `.httpFailure`), one received request with the endpoint URL, and the invocation. |
+| One total, for the first protocol method | `test_<method>_throwsInjectedErrorBeforeReachingProvider` | Queue a spy failure, fail on success, assert the injected error, no received request, and the invocation. |
 
 Derive `<Endpoint>` from the path (`users/{id}` gives `User`, `users` gives
 `Users`) and `<Credential>` from the authorization credential (`APIKey`).
@@ -457,7 +485,7 @@ module. Keep the production Setup internal. `jsonFileName: String` selects
 one fixture per case without the `.json` extension. Override `jsonBundle: Bundle`
 because the protocol defaults to `.main`.
 
-In `Package.swift` add only the dependency (`.package(url: "https://github.com/alegelos/iOSCleanNetwork", from: "1.0.4")`,
+In `Package.swift` add only the dependency (`.package(url: "https://github.com/alegelos/iOSCleanNetwork", from: "1.1.0")`,
 or the requested local path), the runtime product `iOSCleanNetwork` on the
 source target, `iOSCleanNetworkTesting` on the unit-test target, and resources
 when case 1 applies. Both products use `package: "iOSCleanNetwork"`. Do not copy
@@ -515,16 +543,32 @@ extension ItemAPISetup: URLSessionSetupProtocol {
 
 ### What fixtures prove
 
-`MockedURLSession` casts the setup to `URLSessionSetupProtocol`, reads the selected JSON and returns its bytes with a placeholder `HTTPURLResponse()`. Missing conformance throws `MockedURLSession.Errors.invalidMockedRequestSetup`. Missing resources throw `JSONReader.Errors.fileNameNotFound` (file-read errors also propagate).
+Each provider under test uses its own `MockedURLSession`. The session builds
+`try setup.request`, records it in `receivedRequests` and consumes the next
+planned answer in the same critical section. A construction error records
+nothing and consumes nothing. Plans are FIFO, independent of request content.
+Use `enqueue` with an array or variadic arguments. A planned `.failure(error)`
+throws after recording, even before URL validation. A missing URL or invalid
+HTTP response construction otherwise throws `ApiErrors.invalidUrl`.
 
-It **does not** evaluate `setup.request`, validate URLs/headers/bodies, perform HTTP status validation, simulate a 401 response, or make a live HTTP call. A fixture containing an error-shaped JSON object does not become an HTTP error. Its retry method mirrors the SDK's retry structure, but fixture loading itself does not produce a status-derived unauthorized error. A gateway error can still trigger that path.
+By default the session returns the fixture with HTTP 200 and the request URL.
+A planned `.status(code, body:headers:)` uses the supplied bytes and headers.
+With no explicit body, only 2xx other than 204 and 205 need the fixture. Other
+statuses use empty data. Test a bodyless success with `enqueue(.status(204))`.
+When a fixture is needed, missing `URLSessionSetupProtocol` conformance throws
+`MockedURLSession.Errors.invalidMockedRequestSetup`. Missing files throw
+`JSONReader.Errors.fileNameNotFound` and file-read errors propagate.
+
+The session validates the HTTP response with the same code and reporting
+policy as the real adapter. JSON content alone cannot simulate an HTTP error.
+There is no live request.
 
 | Check | Technique | Example or boundary |
 | --- | --- | --- |
-| Fixture decoding and mapping | Inject `MockedURLSession` into the real provider and assert Domain values and calls | [UserAPIProviderTests.swift](../assets/UserExample/Tests/UserExampleTests/Data/Providers/UserAPI/UserAPIProviderTests.swift) |
+| Fixture decoding and mapping | Inject `MockedURLSession` into the real provider and assert Domain values, the received request and calls | [UserAPIProviderTests.swift](../assets/UserExample/Tests/UserExampleTests/Data/Providers/UserAPI/UserAPIProviderTests.swift) |
 | Request construction | Evaluate `try setup.request`. Check URL, query, method, headers and body (nil, exact bytes or a dictionary as above). | [UserAPIProviderTests.swift](../assets/UserExample/Tests/UserExampleTests/Data/Providers/UserAPI/UserAPIProviderTests.swift) |
-| Malformed responses, mapping failures or transport errors | Only on explicit request, test decoding or mapping with controlled inputs or exercise a controlled transport. | A spy failure occurs before forwarding and cannot establish decoder or adapter behavior. |
-| HTTP validation and retry | Only on explicit request, use the real `URLSession` adapter with a controlled local `URLProtocol` where supported. | Check status, token policy, attempts and rebuilt authorization. Fixtures cannot prove these. |
+| Malformed responses, mapping failures or transport errors | Only on explicit request, supply controlled bytes with `enqueue(.status(200, body: data))` or a transport error with `enqueue(.failure(error))`. | A spy failure occurs before forwarding. A planned session status exercises the real provider and SDK validation. |
+| HTTP validation and retry | Plan `enqueue(.status(500))` by default. Only on explicit request, test other statuses, token policy or retries, for example with `enqueue(.status(401), .status(200))`. | Use `receivedRequests` to check attempts and rebuilt authorization when testing retry. |
 
 These are all the tests to add by default. Do not add separate Setup or spy
 tests, custom sessions, live calls, or other test files. If explicitly asked
@@ -555,20 +599,49 @@ matching failure in FIFO order per method, skipping entries for other methods.
 `resetInvocationsCount()` clears counts alone.
 
 [UserExampleServiceProviderSpy.swift](../assets/UserExample/Tests/UserExampleTests/Data/Providers/UserExampleServiceProviderSpy.swift)
-wraps the provider in its feature spy with `init(userProvider:)`. Provide
-`.<feature>(...)` cases for expected calls and failures, e.g. `.user(.getUser)`.
-Forward Domain methods and expose `resetAllCounters()`, `failingMethods` and
-`assertExpectedInvocations`. The SDK's nonthrowing `assertExpectedInvocations`
-records Swift Testing issues and expects zero for every unlisted method.
-The XCTest service spy instead reads `invocationsCount[methodKey, default: 0]`
-and uses `XCTAssertEqual` with the caller's file and line for each supplied
-expectation. Group all expectations for a provider in one argument, as in
-`service.assertExpectedInvocations(.user(.getUser, .createUser))`. The example
-keeps only the last group if the same provider appears twice. Include explicit
-zero counts when needed.
+wraps each provider in its feature spy and exposes it as a property, for
+example `let user: UserProviderSpy`. Call `try await service.user.getUser(id: 7)`.
+The service spy adopts no provider protocols and forwards no Domain methods.
+Two providers can therefore expose the same method signature and track calls
+independently. Keep `resetAllCounters()`, `failingMethods(_:)` and the
+`Errors.timeout` default.
+
+Call `service.assertExpectedInvocations` from XCTest. Never call the feature
+spy's SDK assertion there because it records Swift Testing issues. The service
+spy collects expectations by provider with `+=`. Its private generic
+`assertInvocations` helper sums counts by method within and across groups.
+Both `.user(.getUser), .user(.getUser)` and `.user(.getUser, .getUser)` expect
+two calls. Invoke the helper **once for every provider**, even an omitted one.
+Walk `Spy.MethodKey.allCases` and compare `invocationsCount` with expected
+counts using `XCTAssertEqual`. Missing counts default to zero on both sides.
+Include the provider and method in diagnostics and forward the caller's file
+and line. With no arguments, `service.assertExpectedInvocations()` checks that
+nothing was called.
+
+For example, after one call to each of two providers, assert both together.
+
+```swift
+service.assertExpectedInvocations(
+    .user(.getUser),
+    .item(.getItem)
+)
+```
+
+When adding a provider, update the service spy in four places.
+
+1. Add the `let <feature>` property and its initializer parameter. Wrap the
+   provider in the new feature spy.
+2. Add its case and both convenience functions in each of `MethodsKeys` and
+   `FailingMethods`, then add its switch branch in `failingMethods(_:)`.
+3. In `assertExpectedInvocations`, add the expected calls array, switch branch
+   and unconditional `assertInvocations` call for the new spy.
+4. Reset the new spy's counters in `resetAllCounters()`.
+
+The compiler checks switch exhaustiveness. It gives no warning if you omit
+the helper call, allowing an unexpected call to an unlisted provider to pass.
 
 If presentation code later needs tests, wrap a Domain stub in the same service
-spy. Do not add presentation tests during this integration.
+spy and inject `service.<feature>`. Do not add those tests during integration.
 
 ## Migrating an endpoint the host already calls
 
@@ -597,11 +670,13 @@ spy. Do not add presentation tests during this integration.
 7. Use exactly the new-integration tests below. Do not add parity tests.
 8. Always compare how current callers handle failures with the guide's HTTP
    status table, including their retry decisions and use of error bodies.
-9. Keep production callers on the old path for a proof of concept, without
-   an explicit replacement request, or whenever callers need an error body
-   or a status the adapter loses (including 408, 409, 413, 422 and 429, all
-   `ApiErrors.undefined`). Switch callers only on explicit request and a
-   successful comparison.
+9. Keep production callers on the old path for a proof of concept or without
+   an explicit replacement request. From 1.1.0 a Setup can set `failureReporting`
+   to `.httpFailure`, and `data(for:)` then throws `HttpFailure` with the status
+   code, the body and the response. Without it, 408, 409, 413, 422 and 429 all
+   reach callers as `ApiErrors.undefined`. When callers need the status or the
+   error body, say so and ask where that mapping lives before switching them.
+   Switch callers only on explicit request and a successful comparison.
 10. If production code does not construct the provider, it is unwired. Add
     no `Composition` folder, leave the existing root alone and add a doc
     comment on the provider describing its unwired state and the comparison
@@ -639,7 +714,7 @@ Run the **entire host unit-test suite after any manifest edit**, including tests
 that read existing bundles. Otherwise run the affected tests. Use the project's
 Xcode scheme and an available iOS simulator for iOS-specific checks.
 
-For the sample on macOS 14+ with Swift 6.2+, run from `assets/UserExample`.
+For the sample on macOS 14+ with Swift 6.0+, run from `assets/UserExample`.
 The first command resolves the public dependency. To test a local SDK instead,
 set `SDK_ROOT` to its checkout and run the second command.
 
@@ -648,9 +723,10 @@ swift test --triple "$(uname -m)-apple-macosx14.0"
 IOS_CLEAN_NETWORK_PATH="$SDK_ROOT" swift test --triple "$(uname -m)-apple-macosx14.0"
 ```
 
-Expect five XCTest cases covering two requests, two fixture mappings and one
-injected failure. If Command Line Tools select an older deployment target for
-a dependency, prefix the command with
+Expect six XCTest cases covering two requests, two fixture mappings with
+recorded requests, a planned HTTP 500 and a failure injected by the spy.
+If Command Line Tools select an older deployment target for a dependency,
+prefix the command with
 `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` to use full Xcode.
 The host build checks shared code. To exercise iOS, test the `UserExample`
 scheme on an available simulator. No test needs a live endpoint.

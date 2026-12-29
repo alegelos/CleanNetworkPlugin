@@ -2,11 +2,11 @@
   "format": 1,
   "sources": [
     {
-      "commit": "dbdaae56ce97aa13a8e93468e7ecbb4ac037d985",
+      "commit": "ae40d072ad7b1da9e9838236f2d245eb8c4f4d61",
       "files": {
         "SKILL.md": {
           "executable": false,
-          "sha256": "9307347903265a0653b92bbe949945562cc5175ec4715e1cb8b63f955d601087"
+          "sha256": "a01564bd205ca788535bf890713c4ae05017945ff561ce0a92348446f36cd96d"
         },
         "agents/openai.yaml": {
           "executable": false,
@@ -14,7 +14,7 @@
         },
         "assets/UserExample/Package.swift": {
           "executable": false,
-          "sha256": "00b7c3d4b6e060c4f828479c66b126e8c244a9beeef151e17cd48206a6f5ed48"
+          "sha256": "450fde1edffc3bf71102e179f98791e1513c11edece92890885e7ea143ccf616"
         },
         "assets/UserExample/Sources/UserExample/Composition/UserExampleConfiguration.swift": {
           "executable": false,
@@ -62,7 +62,7 @@
         },
         "assets/UserExample/Tests/UserExampleTests/Data/Providers/UserAPI/UserAPIProviderTests.swift": {
           "executable": false,
-          "sha256": "51143eacbfb7ca82f7787fc86fde2d89420daeeb184a29594d1299fbf43e6718"
+          "sha256": "e71035c1061467e4e0cd94554ec7a19cf908baaf9bf12d59116e3e40d29b2edf"
         },
         "assets/UserExample/Tests/UserExampleTests/Data/Providers/UserAPI/UserAPISetup+Json.swift": {
           "executable": false,
@@ -74,17 +74,17 @@
         },
         "assets/UserExample/Tests/UserExampleTests/Data/Providers/UserExampleServiceProviderSpy.swift": {
           "executable": false,
-          "sha256": "4a265353a24bc854df4cacd19daa0ea492eb68f737159a8053e792b3785ed0f7"
+          "sha256": "49ef77b754e6cb8ecf8339b7f46ba7e74812744a0c75aa1c4cf0cc8c256e9a20"
         },
         "references/integration.md": {
           "executable": false,
-          "sha256": "6166b24e28e768e2ec9af80368dcc550ade14a69556a874ca90427c645c87a76"
+          "sha256": "10671d3ba828c67569297929c64672e799b7fb2cfa72a8ec3bd61804d04a90fe"
         }
       },
       "path": "skills/ioscleannetwork",
       "repository": "https://github.com/alegelos/iOSCleanNetwork",
       "skill": "ioscleannetwork",
-      "tag": "1.0.5"
+      "tag": "1.1.0"
     },
     {
       "commit": "1d363a279ff60d3c30939b95428cec77c7f001c4",

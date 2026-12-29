@@ -1,4 +1,4 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.0
 
 import Foundation
 import PackageDescription
@@ -10,7 +10,7 @@ if let localPath = ProcessInfo.processInfo.environment["IOS_CLEAN_NETWORK_PATH"]
 } else {
     sdkDependency = .package(
         url: "https://github.com/alegelos/iOSCleanNetwork",
-        from: "1.0.4"
+        from: "1.1.0"
     )
 }
 

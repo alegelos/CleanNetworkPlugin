@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import iOSCleanNetwork
 import iOSCleanNetworkTesting
 
 @testable import UserExample
@@ -7,6 +8,7 @@ import iOSCleanNetworkTesting
 final class UserAPIProviderTests: XCTestCase {
 
     private var userBaseURL: URL!
+    private var session: MockedURLSession!
     private var service: UserExampleServiceProviderSpy!
 
     override func setUpWithError() throws {
@@ -16,18 +18,21 @@ final class UserAPIProviderTests: XCTestCase {
             throw Errors.invalidBaseURL
         }
 
+        let session = MockedURLSession()
         let userAPIProvider = UserAPIProvider(
             baseURL: userBaseURL,
             apiKey: "example_api_key",
-            session: MockedURLSession()
+            session: session
         )
 
         self.userBaseURL = userBaseURL
+        self.session = session
         self.service = UserExampleServiceProviderSpy(userProvider: userAPIProvider)
     }
 
     override func tearDown() {
         userBaseURL = nil
+        session = nil
         service = nil
         super.tearDown()
     }
@@ -82,10 +87,14 @@ final class UserAPIProviderTests: XCTestCase {
         let expectedUser = User(id: 7, name: "Sam Example")
 
         // When
-        let user = try await service.getUser(id: 7)
+        let user = try await service.user.getUser(id: 7)
 
         // Then
         XCTAssertEqual(user, expectedUser)
+        XCTAssertEqual(
+            session.receivedRequests,
+            [try UserAPISetup.getUser(baseURL: userBaseURL, apiKey: "example_api_key", id: 7).request]
+        )
         service.assertExpectedInvocations(
             .user(.getUser)
         )
@@ -97,16 +106,52 @@ final class UserAPIProviderTests: XCTestCase {
         let expectedUser = User(id: 8, name: "Sam Example")
 
         // When
-        let user = try await service.createUser(sampleNewUser)
+        let user = try await service.user.createUser(sampleNewUser)
 
         // Then
         XCTAssertEqual(user, expectedUser)
+        XCTAssertEqual(
+            session.receivedRequests,
+            [
+                try UserAPISetup.createUser(
+                    baseURL: userBaseURL,
+                    apiKey: "example_api_key",
+                    createUserRequest: UserAPISetup.CreateUserRequestDTO(domain: sampleNewUser)
+                ).request
+            ]
+        )
+        XCTAssertEqual(
+            session.receivedRequests.first?.httpBody,
+            Data(#"{"display_name":"Sam Example"}"#.utf8)
+        )
         service.assertExpectedInvocations(
             .user(.createUser)
         )
     }
 
-    func test_getUser_throwsInjectedError() async {
+    func test_getUser_throwsServerErrorForStatus500() async {
+        // Given
+        service.resetAllCounters()
+        session.enqueue(.status(500))
+
+        // When / Then
+        do {
+            _ = try await service.user.getUser(id: 7)
+            XCTFail("Expected getUser to throw server error")
+        } catch {
+            XCTAssertEqual(error as? ApiErrors, .serverError)
+            XCTAssertEqual(session.receivedRequests.count, 1)
+            XCTAssertEqual(
+                session.receivedRequests.first?.url?.absoluteString,
+                "https://api.example.com/users/7"
+            )
+            service.assertExpectedInvocations(
+                .user(.getUser)
+            )
+        }
+    }
+
+    func test_getUser_throwsInjectedErrorBeforeReachingProvider() async {
         // Given
         service.resetAllCounters()
         service.failingMethods(
@@ -115,9 +160,11 @@ final class UserAPIProviderTests: XCTestCase {
 
         // When / Then
         do {
-            _ = try await service.getUser(id: 7)
+            _ = try await service.user.getUser(id: 7)
             XCTFail("Expected getUser to throw injected error")
         } catch {
+            XCTAssertEqual(error as? UserExampleServiceProviderSpy.Errors, .timeout)
+            XCTAssertTrue(session.receivedRequests.isEmpty)
             service.assertExpectedInvocations(
                 .user(.getUser)
             )

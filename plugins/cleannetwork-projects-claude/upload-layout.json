@@ -5,7 +5,7 @@
   "omitted": [
     "plugin.json"
   ],
-  "source_lock_sha256": "95ebfb138ce5f0b5b68bd2fb406e36a07543f80ddfc9d9437bae79482dc09647",
+  "source_lock_sha256": "25786d0ae159923bdd5d9ee4cb9ead7f046b07d99b2862fd991e2e188996f6d4",
   "target": "claude-account-upload",
   "transformations": [
     {
@@ -123,10 +123,10 @@
     {
       "executable": false,
       "output": "skills/ioscleannetwork/references/integration.md",
-      "output_sha256": "39fba80a1d171f1a180cc34534c8bcb11c5b80396da057f9b47d55cf1cd9b1af",
+      "output_sha256": "77c05ca9d344a3922bd173b9a831b2a4a9eabc867179373926b5c4d9d0674142",
       "reason": "update-swift-fixture-link",
       "source": "skills/ioscleannetwork/references/integration.md",
-      "source_sha256": "6166b24e28e768e2ec9af80368dcc550ade14a69556a874ca90427c645c87a76"
+      "source_sha256": "10671d3ba828c67569297929c64672e799b7fb2cfa72a8ec3bd61804d04a90fe"
     }
   ]
 }

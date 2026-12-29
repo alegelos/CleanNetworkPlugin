@@ -14,8 +14,9 @@ needed. Follow the host's instructions and retain unrelated local changes.
 2. Inspect dependency declarations, the resolved iOSCleanNetwork version and the
    installed SDK source for APIs used by the change. Read the relevant parts of
    the bundled [iOS integration guide](../../ioscleannetwork/references/integration.md)
-   when transport is involved. Its 1.0.4 baseline is not an instruction to change
-   an existing dependency or adopt the single-module migration profile.
+   when transport is involved. Check the guide's API requirements against the
+   installed SDK. The guide alone does not require upgrading the dependency
+   or adopting the single-module migration profile.
 3. Keep the host's layout, naming, injection, access control and test conventions.
    Domain/Data can be folders in one target or separate modules. Reuse existing
    use cases and repositories; do not introduce a parallel architecture. Preserve

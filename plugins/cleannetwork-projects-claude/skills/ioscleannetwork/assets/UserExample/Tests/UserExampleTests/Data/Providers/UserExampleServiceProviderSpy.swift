@@ -1,22 +1,15 @@
 import Foundation
 import XCTest
+import iOSCleanNetworkTesting
 
 @testable import UserExample
 
-final class UserExampleServiceProviderSpy: UserProviderProtocol, @unchecked Sendable {
+final class UserExampleServiceProviderSpy: @unchecked Sendable {
 
-    private let userProviderSpy: UserProviderSpy
+    let user: UserProviderSpy
 
     init(userProvider: any UserProviderProtocol) {
-        self.userProviderSpy = UserProviderSpy(wrapping: userProvider)
-    }
-
-    func getUser(id: Int) async throws -> User {
-        try await userProviderSpy.getUser(id: id)
-    }
-
-    func createUser(_ newUser: NewUser) async throws -> User {
-        try await userProviderSpy.createUser(newUser)
+        self.user = UserProviderSpy(wrapping: userProvider)
     }
 }
 
@@ -46,16 +39,32 @@ extension UserExampleServiceProviderSpy {
         for expectedCall in expectedCalls {
             switch expectedCall {
             case .user(let expected):
-                userExpectedInvocations = expected
+                userExpectedInvocations += expected
             }
         }
 
-        for (methodKey, expectedCount) in userExpectedInvocations {
-            let actualCount = userProviderSpy.invocationsCount[methodKey, default: 0]
+        assertInvocations(of: user, named: "user", userExpectedInvocations, file: file, line: line)
+    }
+
+    private func assertInvocations<Spy: ProviderSpyProtocol>(
+        of spy: Spy,
+        named name: String,
+        _ expectedInvocations: [(Spy.MethodKey, Int)],
+        file: StaticString,
+        line: UInt
+    ) {
+        var expectedCounts: [Spy.MethodKey: Int] = [:]
+        for (methodKey, expectedCount) in expectedInvocations {
+            expectedCounts[methodKey, default: 0] += expectedCount
+        }
+
+        for methodKey in Spy.MethodKey.allCases {
+            let actualCount = spy.invocationsCount[methodKey, default: 0]
+            let expectedCount = expectedCounts[methodKey, default: 0]
             XCTAssertEqual(
                 actualCount,
                 expectedCount,
-                "Expected \(methodKey) to be called \(expectedCount) time(s), but was called \(actualCount) time(s).",
+                "Expected \(name).\(methodKey) to be called \(expectedCount) time(s), but was called \(actualCount) time(s).",
                 file: file,
                 line: line
             )
@@ -63,7 +72,7 @@ extension UserExampleServiceProviderSpy {
     }
 
     func resetAllCounters() {
-        userProviderSpy.resetInvocationsCount()
+        user.resetInvocationsCount()
     }
 }
 
@@ -92,7 +101,7 @@ extension UserExampleServiceProviderSpy {
         for failingMethod in failingMethods {
             switch failingMethod {
             case .user(let failingMethods):
-                userProviderSpy.failingMethods(failingMethods)
+                user.failingMethods(failingMethods)
             }
         }
     }

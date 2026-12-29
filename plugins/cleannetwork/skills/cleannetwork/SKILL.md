@@ -38,7 +38,7 @@ consumer. For an implementation request, continue with that skill and the
 requested code/tests; do not stop at a setup report. Do not rewrite consumer
 instruction files or install an SDK dependency solely because this skill loaded.
 
-The bundled baselines are iOS **1.0.5** and Android **1.0.1**. Compare them with the
+The bundled baselines are iOS **1.1.0** and Android **1.0.1**. Compare them with the
 consumer's actual dependency. The source releases, commits and file checksums
 are recorded in [the source lock](../../sources.lock.json). Plugin updates and
 SDK dependency updates are separate operations.
